@@ -800,7 +800,7 @@
             <button type="button" class="btn btn-sm" id="periodClearAll">清除</button>
           </div>
           <div id="periodFilterHint" class="filter-hint"></div>
-          <div id="periodFilterList" class="check-list"></div>
+          <div id="periodFilterList" class="check-list title-list-scroll"></div>
           <div class="year-range-row">
             <input type="number" id="yearMin" class="year-input" min="1827" max="1974" placeholder="1827" aria-label="起始年份" />
             <span>–</span>
@@ -881,14 +881,24 @@
     ];
 
     const PERIODS = [
-      { id: "p1", label: "鴉片戰爭前後（1827–1844）", start: 1827, end: 1844 },
-      { id: "p2", label: "太平天國與開港初期（1845–1870）", start: 1845, end: 1870 },
-      { id: "p3", label: "洋務運動時期（1871–1894）", start: 1871, end: 1894 },
-      { id: "p4", label: "清末變法與新政（1895–1911）", start: 1895, end: 1911 },
-      { id: "p5", label: "民初與北洋時期（1912–1927）", start: 1912, end: 1927 },
-      { id: "p6", label: "南京國民政府時期（1928–1936）", start: 1928, end: 1936 },
-      { id: "p7", label: "抗戰時期（1937–1945）", start: 1937, end: 1945 },
-      { id: "p8", label: "戰後與冷戰時期（1946–1974）", start: 1946, end: 1974 }
+      { id: "p1",  label: "鴉片戰爭前後（1827–1844）", start: 1827, end: 1844 },
+      { id: "p2",  label: "太平天國與開港初期（1845–1870）", start: 1845, end: 1870 },
+      { id: "p3",  label: "洋務運動時期（1871–1894）", start: 1871, end: 1894 },
+      { id: "p4",  label: "中法戰爭（1883–1885）", start: 1883, end: 1885 },
+      { id: "p5",  label: "甲午戰爭（1894–1895）", start: 1894, end: 1895 },
+      { id: "p6",  label: "清末變法與新政（1895–1911）", start: 1895, end: 1911 },
+      { id: "p7",  label: "八國聯軍（1900–1901）", start: 1900, end: 1901 },
+      { id: "p8",  label: "日俄戰爭（1904–1905）", start: 1904, end: 1905 },
+      { id: "p9",  label: "辛亥革命（1911–1912）", start: 1911, end: 1912 },
+      { id: "p10", label: "民初與北洋時期（1912–1927）", start: 1912, end: 1927 },
+      { id: "p11", label: "第一次世界大戰（1914–1918）", start: 1914, end: 1918 },
+      { id: "p12", label: "南京國民政府時期（1928–1936）", start: 1928, end: 1936 },
+      { id: "p14", label: "抗戰與二戰時期（1937–1945）", start: 1937, end: 1945 },
+      { id: "p15", label: "國共內戰（1945–1950）", start: 1945, end: 1950 },
+      { id: "p16", label: "戰後與冷戰時期（1946–1974）", start: 1946, end: 1974 },
+      { id: "p17", label: "韓戰（1950–1953）", start: 1950, end: 1953 },
+      { id: "p18", label: "越戰（1955–1974）", start: 1955, end: 1974 },
+      { id: "p19", label: "文化大革命（1966–1974）", start: 1966, end: 1974 }
     ];
 
     // State
