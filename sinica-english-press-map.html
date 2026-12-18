@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中研院收錄近代英文報刊線上資源地圖（1785–2024）</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --surface-soft: #faf9f6;
+      --border: #e3dfd5;
+      --border-strong: #cfc9bc;
+      --ink: #253b42;
+      --ink-muted: #5d7076;
+      --accent: #0f6b7e;
+      --accent-dark: #0a4f5e;
+      --accent-soft: #e6f2f5;
+      --active: #c2512c;
+      --active-dark: #9c3d1e;
+      --active-soft: #fdf0eb;
+      --shadow-sm: 0 2px 8px rgba(37, 59, 66, 0.06);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .app {
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 20px 22px 28px;
+    }
+
+    .header { margin-bottom: 14px; }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: clamp(20px, 2.2vw, 26px);
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink-muted);
+    }
+
+    .access-pill {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: #ece8de;
+      color: #4d5c61;
+      font-size: 12px;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+    }
+
+    .btn-filter-toggle {
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 1.5px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(15, 107, 126, 0.22);
+    }
+
+    .btn-filter-toggle:hover {
+      background: var(--accent-dark);
+      border-color: var(--accent-dark);
+      color: #ffffff;
+    }
+
+    .btn-filter-toggle svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .summary-bar {
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .summary-bar strong { color: var(--ink); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 274px minmax(0, 1fr) 355px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .workspace.sidebar-collapsed {
+      grid-template-columns: minmax(0, 1fr) 365px;
+    }
+
+    .workspace.sidebar-collapsed .sidebar { display: none; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sidebar {
+      padding: 14px;
+      max-height: 675px;
+      overflow-y: auto;
+    }
+
+    .filter-group {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+
+    .filter-group:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .filter-group summary {
+      list-style: none;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+      padding: 6px 8px;
+      margin: -2px -4px 8px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .filter-group summary:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .filter-group summary::-webkit-details-marker { display: none; }
+
+    .summary-title-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .summary-caret {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      font-size: 14px;
+      line-height: 1;
+      transition: transform 0.16s ease;
+    }
+
+    .filter-group:not([open]) .summary-caret { transform: rotate(-90deg); }
+
+    .summary-state-hint {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .filter-group[open] .summary-state-hint::after { content: "收合"; }
+    .filter-group:not([open]) .summary-state-hint::after { content: "展開"; }
+
+    .filter-actions {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .list-scroll {
+      max-height: 195px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.8px;
+      padding: 3px 5px;
+      border-radius: 6px;
+      transition: background 0.12s ease;
+    }
+
+    .check-item:hover { background: var(--surface-soft); }
+
+    .check-item label {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      cursor: pointer;
+      flex: 1;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .check-item input[type="checkbox"] {
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-count {
+      color: var(--ink-muted);
+      font-size: 11.8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .city-focus-link {
+      border: none;
+      background: none;
+      padding: 0;
+      font: inherit;
+      color: var(--ink-muted);
+      cursor: pointer;
+      text-align: right;
+    }
+
+    .city-focus-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--ink);
+      background: var(--surface);
+      margin-bottom: 8px;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 107, 126, 0.12);
+    }
+
+    .filter-hint {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin: 4px 0 8px;
+      line-height: 1.4;
+    }
+
+    .year-range-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .year-input {
+      width: 80px;
+      padding: 5px 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    /* Map Container */
+    .map-card {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .map-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-soft);
+    }
+
+    .map-topbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    #map {
+      width: 100%;
+      height: 585px;
+      background: #e9ecee;
+      z-index: 1;
+    }
+
+    .map-ctrl-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .map-ctrl-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .map-ctrl-btn.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .map-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .map-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .legend-swatch.default {
+      background: rgba(15, 107, 126, 0.84);
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .legend-swatch.active {
+      background: var(--active);
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 0 1.5px var(--active);
+    }
+
+    /* Custom Leaflet City Marker */
+    .city-marker-wrap {
+      background: transparent;
+      border: none;
+    }
+
+    .city-bubble-root {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .city-circle {
+      border-radius: 50%;
+      background: rgba(15, 107, 126, 0.86);
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 9px rgba(15, 79, 94, 0.32);
+      transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .city-bubble-root:hover .city-circle {
+      transform: scale(1.12);
+      background: var(--accent-dark);
+    }
+
+    .city-bubble-root.is-active .city-circle {
+      background: var(--active);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 4px rgba(194, 81, 44, 0.28), 0 4px 14px rgba(156, 61, 30, 0.42);
+      transform: scale(1.14);
+    }
+
+    .city-label-pill {
+      position: absolute;
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(37, 59, 66, 0.22);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+      pointer-events: auto;
+    }
+
+    #map.zoom-low .city-bubble-root.is-minor:not(.is-active) .city-label-pill {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #map.zoom-low .city-bubble-root.is-minor:hover .city-label-pill {
+      opacity: 1;
+      z-index: 2000;
+    }
+
+    .city-bubble-root:hover .city-label-pill {
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .city-bubble-root.is-active .city-label-pill {
+      background: var(--active);
+      border-color: var(--active-dark);
+      color: #ffffff;
+      opacity: 1;
+      box-shadow: 0 3px 8px rgba(156, 61, 30, 0.3);
+    }
+
+    .city-label-pill.pos-top-left { right: calc(50% + 14px); bottom: calc(50% + 6px); }
+    .city-label-pill.pos-top-right { left: calc(50% + 14px); bottom: calc(50% + 6px); }
+    .city-label-pill.pos-bottom-right { left: calc(50% + 14px); top: calc(50% + 6px); }
+    .city-label-pill.pos-bottom-left { right: calc(50% + 14px); top: calc(50% + 6px); }
+    .city-label-pill.pos-right { left: calc(50% + 18px); top: 50%; transform: translateY(-50%); }
+    .city-label-pill.pos-left { right: calc(50% + 18px); top: 50%; transform: translateY(-50%); }
+    .city-label-pill.pos-top { left: 50%; bottom: calc(50% + 17px); transform: translateX(-50%); }
+    .city-label-pill.pos-bottom { left: 50%; top: calc(50% + 17px); transform: translateX(-50%); }
+
+    /* Right Detail Panel */
+    .detail-panel {
+      padding: 16px 16px 18px;
+      max-height: 675px;
+      overflow-y: auto;
+    }
+
+    .detail-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 11px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .detail-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .detail-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--active-soft);
+      color: var(--active-dark);
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .detail-en {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .paper-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .paper-item {
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .paper-item:hover {
+      border-color: var(--accent);
+      background: #ffffff;
+    }
+
+    .paper-link {
+      display: block;
+      color: var(--accent-dark);
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      line-height: 1.38;
+    }
+
+    .paper-link:hover {
+      text-decoration: underline;
+      color: var(--active);
+    }
+
+    .paper-group-title {
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.38;
+    }
+
+    .paper-zh-subtle {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .paper-meta {
+      margin-top: 4px;
+      font-size: 12.2px;
+      color: var(--ink-muted);
+    }
+
+    .stage-list {
+      margin: 7px 0 0;
+      padding: 7px 0 0;
+      border-top: 1px dashed var(--border);
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stage-item {
+      font-size: 12.4px;
+      line-height: 1.38;
+    }
+
+    .stage-link {
+      color: var(--accent-dark);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .stage-link:hover {
+      color: var(--active);
+      text-decoration: underline;
+    }
+
+    .stage-years {
+      color: var(--ink-muted);
+      font-size: 11.8px;
+      margin-left: 4px;
+    }
+
+    .special-access-note {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #f5ece4;
+      color: #8a4326;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 26px 14px;
+      text-align: center;
+      color: var(--ink-muted);
+      font-size: 13.5px;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: minmax(0, 1fr) 325px; }
+      .sidebar { grid-column: 1 / -1; max-height: none; }
+      .workspace.sidebar-collapsed { grid-template-columns: minmax(0, 1fr) 325px; }
+    }
+
+    @media (max-width: 767px) {
+      .app { padding: 14px 12px 24px; }
+      .workspace, .workspace.sidebar-collapsed { grid-template-columns: 1fr; gap: 12px; }
+      .sidebar { max-height: none; }
+      #map { height: 400px; }
+      .detail-panel { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="eyebrow">Academia Sinica · 全院訂購近代英文報刊資源導覽</div>
+      <h1>中研院收錄近代英文報刊線上資源地圖（1785–2024）</h1>
+      <p class="subtitle">
+        全院近代英文報刊城市地圖 · 40 個出版地 · 142 種報刊（已整併同報更名階段）
+        <span class="access-pill">限院內網域使用</span>
+      </p>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" id="toggleSidebarBtn" class="btn btn-filter-toggle" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+        </svg>
+        <span id="toggleSidebarLabel">收合篩選 ◂</span>
+      </button>
+      <div id="summaryBar" class="summary-bar"></div>
+    </div>
+
+    <main id="workspace" class="workspace">
+      <aside class="panel sidebar" aria-label="篩選條件">
+        <details class="filter-group" open>
+          <summary>
+            <span class="summary-title-wrap"><span class="summary-caret" aria-hidden="true">▾</span>地區分類</span>
+            <span class="summary-state-hint" aria-hidden="true"></span>
+          </summary>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-sm" id="regionSelectAll">全選</button>
+            <button type="button" class="btn btn-sm" id="regionClearAll">清除</button>
+          </div>
+          <div id="regionFilterHint" class="filter-hint"></div>
+          <div id="regionFilterList" class="check-list"></div>
+        </details>
+
+        <details class="filter-group" open>
+          <summary>
+            <span class="summary-title-wrap"><span class="summary-caret" aria-hidden="true">▾</span>出版地</span>
+            <span class="summary-state-hint" aria-hidden="true"></span>
+          </summary>
+          <input type="search" id="citySearch" class="search-input" placeholder="輸入城市中／英文名稱…" aria-label="搜尋出版地" />
+          <div class="filter-actions">
+            <button type="button" class="btn btn-sm" id="citySelectAll">全選</button>
+            <button type="button" class="btn btn-sm" id="cityClearAll">清除</button>
+          </div>
+          <div id="cityFilterHint" class="filter-hint"></div>
+          <div id="cityFilterList" class="check-list list-scroll"></div>
+        </details>
+
+        <details class="filter-group">
+          <summary>
+            <span class="summary-title-wrap"><span class="summary-caret" aria-hidden="true">▾</span>報紙標題</span>
+            <span class="summary-state-hint" aria-hidden="true"></span>
+          </summary>
+          <input type="search" id="titleSearch" class="search-input" placeholder="搜尋中／英文報刊名稱…" aria-label="搜尋報紙標題" />
+          <div class="filter-actions">
+            <button type="button" class="btn btn-sm" id="titleSelectAll">全選</button>
+            <button type="button" class="btn btn-sm" id="titleClearAll">清除</button>
+          </div>
+          <div id="titleFilterHint" class="filter-hint"></div>
+          <div id="titleFilterList" class="check-list list-scroll"></div>
+        </details>
+
+        <details class="filter-group">
+          <summary>
+            <span class="summary-title-wrap"><span class="summary-caret" aria-hidden="true">▾</span>出版涵蓋時期</span>
+            <span class="summary-state-hint" aria-hidden="true"></span>
+          </summary>
+          <div class="filter-actions">
+            <button type="button" class="btn btn-sm" id="periodSelectAll">全選</button>
+            <button type="button" class="btn btn-sm" id="periodClearAll">清除</button>
+          </div>
+          <div id="periodFilterHint" class="filter-hint"></div>
+          <div id="periodFilterList" class="check-list"></div>
+          <div class="year-range-row">
+            <input type="number" id="yearMin" class="year-input" min="1785" max="2024" placeholder="1785" aria-label="起始年份" />
+            <span>–</span>
+            <input type="number" id="yearMax" class="year-input" min="1785" max="2024" placeholder="2024" aria-label="結束年份" />
+          </div>
+        </details>
+      </aside>
+
+      <section class="panel map-card" aria-label="全院近代英文報刊互動地圖">
+        <div class="map-topbar">
+          <div class="map-topbar-group" aria-label="區域快速縮放">
+            <button type="button" class="map-ctrl-btn" data-view="world">全球視野</button>
+            <button type="button" class="map-ctrl-btn" data-view="eastasia">東亞與中國</button>
+            <button type="button" class="map-ctrl-btn" data-view="sea">東南亞</button>
+            <button type="button" class="map-ctrl-btn" data-view="uk">英國</button>
+            <button type="button" class="map-ctrl-btn" data-view="us">美國</button>
+          </div>
+          <div class="map-topbar-group" aria-label="底圖切換">
+            <button type="button" id="basemapMutedBtn" class="map-ctrl-btn is-active" title="Esri 淡色灰調地圖背景">淡色地圖背景</button>
+            <button type="button" id="basemapStreetBtn" class="map-ctrl-btn" title="Esri 彩色街道地圖">彩色街道</button>
+          </div>
+        </div>
+        <div id="map" class="zoom-low"></div>
+        <div class="map-footer">
+          <span>圓圈面積與報刊種數成正比；限院內網域使用（跨城搬遷報刊於各出版地分別顯示對應時期）。</span>
+          <div class="map-legend">
+            <span class="legend-dot"><span class="legend-swatch default"></span>出版地</span>
+            <span class="legend-dot"><span class="legend-swatch active"></span>目前檢視</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel detail-panel" aria-live="polite" aria-label="所選城市報刊清單">
+        <div id="detailContent"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script>
+    const CITIES = {"上海": {"en": "Shanghai", "lat": 31.2304, "lng": 121.4737, "macro": "近代中國", "labelPos": "pos-right", "major": true}, "香港": {"en": "Hong Kong", "lat": 22.3193, "lng": 114.1694, "macro": "近代中國", "labelPos": "pos-bottom-right", "major": true}, "北京": {"en": "Beijing / Peking", "lat": 39.9042, "lng": 116.4074, "macro": "近代中國", "labelPos": "pos-top-left", "major": true}, "廣州": {"en": "Guangzhou / Canton", "lat": 23.1291, "lng": 113.2644, "macro": "近代中國", "labelPos": "pos-top-left", "major": false}, "天津": {"en": "Tianjin", "lat": 39.1256, "lng": 117.1902, "macro": "近代中國", "labelPos": "pos-bottom-left", "major": false}, "成都": {"en": "Chengdu", "lat": 30.5728, "lng": 104.0668, "macro": "近代中國", "labelPos": "pos-top", "major": false}, "威海衛": {"en": "Weihaiwei", "lat": 37.5131, "lng": 122.1204, "macro": "近代中國", "labelPos": "pos-top", "major": false}, "福州": {"en": "Fuzhou (early) / Shanghai", "lat": 26.0745, "lng": 119.2965, "macro": "近代中國", "labelPos": "pos-right", "major": false}, "東京": {"en": "Tokyo, Japan", "lat": 35.6762, "lng": 139.6503, "macro": "東亞（日本）", "labelPos": "pos-right", "major": true}, "仰光": {"en": "Rangoon, Myanmar", "lat": 16.8409, "lng": 96.1735, "macro": "東南亞", "labelPos": "pos-top-left", "major": true}, "毛淡棉": {"en": "Moulmain, Myanmar", "lat": 16.4905, "lng": 97.6283, "macro": "東南亞", "labelPos": "pos-bottom-left", "major": false}, "曼谷": {"en": "Bangkok, Thailand", "lat": 13.7563, "lng": 100.5018, "macro": "東南亞", "labelPos": "pos-top-right", "major": false}, "檳城": {"en": "Penang, Malaysia", "lat": 5.4141, "lng": 100.3288, "macro": "東南亞", "labelPos": "pos-left", "major": false}, "太平": {"en": "Taiping, Malaysia", "lat": 4.85, "lng": 100.7333, "macro": "東南亞", "labelPos": "pos-top-right", "major": false}, "怡保": {"en": "Ipoh, Malaysia", "lat": 4.5975, "lng": 101.0901, "macro": "東南亞", "labelPos": "pos-right", "major": false}, "吉隆坡": {"en": "Kuala Lumpur, Malaysia", "lat": 3.139, "lng": 101.6869, "macro": "東南亞", "labelPos": "pos-left", "major": false}, "馬六甲": {"en": "Malacca, Malaysia", "lat": 2.1896, "lng": 102.2501, "macro": "東南亞", "labelPos": "pos-bottom-left", "major": false}, "新加坡": {"en": "Singapore", "lat": 1.3521, "lng": 103.8198, "macro": "東南亞", "labelPos": "pos-bottom-right", "major": true}, "古晉": {"en": "Kuching, Malaysia", "lat": 1.5533, "lng": 110.3592, "macro": "東南亞", "labelPos": "pos-bottom", "major": false}, "亞庇": {"en": "Kota Kinabalu, Malaysia", "lat": 5.9804, "lng": 116.0735, "macro": "東南亞", "labelPos": "pos-right", "major": false}, "倫敦": {"en": "London, UK", "lat": 51.5074, "lng": -0.1278, "macro": "英國", "labelPos": "pos-bottom-right", "major": true}, "曼徹斯特": {"en": "Manchester, UK", "lat": 53.4808, "lng": -2.2426, "macro": "英國", "labelPos": "pos-top-left", "major": false}, "紐約": {"en": "New York, USA", "lat": 40.7128, "lng": -74.006, "macro": "美國", "labelPos": "pos-right", "major": true}, "波士頓": {"en": "Boston, USA", "lat": 42.3601, "lng": -71.0589, "macro": "美國", "labelPos": "pos-top-right", "major": false}, "華盛頓": {"en": "Washington, D.C., USA", "lat": 38.9072, "lng": -77.0369, "macro": "美國", "labelPos": "pos-bottom-right", "major": false}, "芝加哥": {"en": "Chicago, USA", "lat": 41.8781, "lng": -87.6298, "macro": "美國", "labelPos": "pos-top", "major": true}, "丹佛": {"en": "Denver, Colorado", "lat": 39.7392, "lng": -104.9903, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-left", "major": false}, "洛杉磯": {"en": "Los Angeles, USA", "lat": 34.0522, "lng": -118.2437, "macro": "美國", "labelPos": "pos-bottom-left", "major": true}, "McGehee (Rohwer), AR": {"en": "Rohwer Relocation Center, Arkansas", "lat": 33.7662, "lng": -91.281, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-right", "major": false}, "Denson (Jerome), AR": {"en": "Jerome Relocation Center, Arkansas", "lat": 33.4046, "lng": -91.4646, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-bottom-right", "major": false}, "Newell (Tule Lake), CA": {"en": "Tule Lake Relocation Center, California", "lat": 41.8893, "lng": -121.3747, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-left", "major": false}, "Topaz, UT": {"en": "Central Utah Relocation Center, Utah", "lat": 39.4125, "lng": -112.7716, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top", "major": false}, "Amache (Granada), CO": {"en": "Granada Relocation Center, Colorado", "lat": 38.0497, "lng": -102.3282, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-bottom-right", "major": false}, "Poston, AZ": {"en": "Colorado River Relocation Center, Arizona", "lat": 33.9917, "lng": -114.4005, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-left", "major": false}, "Rivers (Gila River), AZ": {"en": "Gila River Relocation Center, Arizona", "lat": 33.0595, "lng": -111.8324, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-bottom-right", "major": false}, "Heart Mountain, WY": {"en": "Heart Mountain Relocation Center, Wyoming", "lat": 44.6716, "lng": -108.9465, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top", "major": false}, "Manzanar, CA": {"en": "Manzanar Relocation Center, California", "lat": 36.7283, "lng": -118.1545, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-right", "major": false}, "Hunt (Minidoka), ID": {"en": "Minidoka Relocation Center, Idaho", "lat": 42.6791, "lng": -114.2442, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-right", "major": false}, "Arcadia (Santa Anita), CA": {"en": "Santa Anita Assembly Center, California", "lat": 34.14, "lng": -118.042, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-top-right", "major": false}, "San Bruno (Tanforan), CA": {"en": "Tanforan Assembly Center, California", "lat": 37.6363, "lng": -122.4191, "macro": "美國（二戰日裔遷徙營）", "labelPos": "pos-left", "major": false}};
+    const CITY_ORDER = ["上海", "倫敦", "香港", "仰光", "北京", "檳城", "廣州", "新加坡", "McGehee (Rohwer), AR", "曼谷", "Topaz, UT", "Amache (Granada), CO", "Newell (Tule Lake), CA", "天津", "馬六甲", "Poston, AZ", "成都", "吉隆坡", "紐約", "丹佛", "Denson (Jerome), AR", "Heart Mountain, WY", "Rivers (Gila River), AZ", "福州", "威海衛", "亞庇", "毛淡棉", "太平", "古晉", "怡保", "東京", "曼徹斯特", "芝加哥", "波士頓", "華盛頓", "洛杉磯", "Manzanar, CA", "Hunt (Minidoka), ID", "Arcadia (Santa Anita), CA", "San Bruno (Tanforan), CA"];
+    const REGION_ORDER = ["近代中國", "東南亞", "東亞（日本）", "英國", "美國", "美國（二戰日裔遷徙營）"];
+    const NEWSPAPERS = [{"id": 1, "region": "近代中國", "city": "廣州", "title": "The Chinese Repository", "zhTitle": "中國叢報", "yearsSpan": "1832/05/01-1851/08/01", "start": 1832, "end": 1851, "searchText": "the chinese repository 《中國叢報》 中國叢報 the chinese repository", "entries": [{"title": "The Chinese Repository", "years": "1832/05/01-1851/08/01", "start": 1832, "end": 1851, "url": "https://www.proquest.com/hnpchinesecollection/publication/1856336?accountid=13877", "specialAccess": ""}]}, {"id": 2, "region": "近代中國", "city": "上海", "title": "The North-China Herald", "zhTitle": "北華捷報", "yearsSpan": "1850–1941", "start": 1850, "end": 1941, "searchText": "the north-china herald 《北華捷報》 北華捷報 the north-china herald the north-china herald the north-china herald and market report the north-china herald and supreme court & consular gazette", "entries": [{"title": "The North-China Herald", "years": "1850/08/03-1867/03/30", "start": 1850, "end": 1867, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766389?accountid=13877", "specialAccess": ""}, {"title": "The North-China Herald", "years": "1850/08/03-1940/12/25", "start": 1850, "end": 1940, "url": "https://go.openathens.net/redirector/sinica.edu.tw?url=http%3A%2F%2Fprimarysources.brillonline.com%2Fbrowse%2Fnorth-china-herald-online", "specialAccess": ""}, {"title": "The North-China Herald and Market Report", "years": "1867/04/08-1869/12/04", "start": 1867, "end": 1869, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766388?accountid=13877", "specialAccess": ""}, {"title": "The North-China Herald and Supreme Court & Consular Gazette", "years": "1870/01/04-1941/11/19", "start": 1870, "end": 1941, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766387?accountid=13877", "specialAccess": ""}]}, {"id": 3, "region": "近代中國", "city": "福州", "title": "The Chinese Recorder and Missionary Journal", "zhTitle": "教務雜誌", "yearsSpan": "1868/06/01-1912/01/01（含缺期）", "start": 1868, "end": 1912, "searchText": "the chinese recorder and missionary journal 《教務雜誌》 教務雜誌 the chinese recorder and missionary journal", "entries": [{"title": "The Chinese Recorder and Missionary Journal", "years": "1868/06/01-1912/01/01（含缺期）", "start": 1868, "end": 1912, "url": "https://www.proquest.com/hnpchinesecollection/publication/1856339?accountid=13877", "specialAccess": ""}]}, {"id": 4, "region": "近代中國", "city": "上海", "title": "The Chinese Recorder", "zhTitle": "教務雜誌", "yearsSpan": "1867–1941", "start": 1867, "end": 1941, "searchText": "the chinese recorder 《教務雜誌》 教務雜誌 the chinese recorder the chinese recorder the chinese recorder and educational review", "entries": [{"title": "The Chinese Recorder", "years": "1867/01/01-1941/12", "start": 1867, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YII&it=aboutJournal&prodId=CFER", "specialAccess": ""}, {"title": "The Chinese Recorder", "years": "1912/02/01-1938/12/01", "start": 1912, "end": 1938, "url": "https://www.proquest.com/hnpchinesecollection/publication/1856338?accountid=13877", "specialAccess": ""}, {"title": "The Chinese Recorder and Educational Review", "years": "1939/01/01-1940/12/01", "start": 1939, "end": 1940, "url": "https://www.proquest.com/hnpchinesecollection/publication/1856337?accountid=13877", "specialAccess": ""}]}, {"id": 5, "region": "近代中國", "city": "上海", "title": "The Shanghai Times", "zhTitle": "上海泰晤士報", "yearsSpan": "1914–1943", "start": 1914, "end": 1943, "searchText": "the shanghai times 《上海泰晤士報》 上海泰晤士報 the shanghai times the shanghai times", "entries": [{"title": "The Shanghai Times", "years": "1914/02/11-1921/03/31", "start": 1914, "end": 1921, "url": "https://www.proquest.com/hnpchinesecollection/publication/1836340?accountid=13877", "specialAccess": ""}, {"title": "The Shanghai Times", "years": "1925-1943", "start": 1925, "end": 1943, "url": "https://www.cnbksy.com/", "specialAccess": "需另設 VPN / proxy / Firefox（同時 5 人）"}]}, {"id": 6, "region": "近代中國", "city": "北京", "title": "Peking Daily News", "zhTitle": "北京日報", "yearsSpan": "1909–1917", "start": 1909, "end": 1917, "searchText": "peking daily news 《北京日報》 北京日報 peking daily news peking daily news (english ed.)", "entries": [{"title": "Peking Daily News", "years": "1909/05/08-1909/06/30", "start": 1909, "end": 1909, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D7&it=aboutJournal&prodId=CFER", "specialAccess": ""}, {"title": "Peking Daily News (English ed.)", "years": "1914/02/20-1917/10/31", "start": 1914, "end": 1917, "url": "https://www.proquest.com/hnpchinesecollection/publication/1856335?accountid=13877", "specialAccess": ""}]}, {"id": 7, "region": "近代中國", "city": "北京", "title": "Peking Gazette", "zhTitle": "京報", "yearsSpan": "1915/08/14-1917/11/20", "start": 1915, "end": 1917, "searchText": "peking gazette 《京報》 京報 peking gazette", "entries": [{"title": "Peking Gazette", "years": "1915/08/14-1917/11/20", "start": 1915, "end": 1917, "url": "https://www.proquest.com/hnpchinesecollection/publication/1866344?accountid=13877", "specialAccess": ""}]}, {"id": 8, "region": "近代中國", "city": "上海", "title": "Millard's Review / The China Weekly Review", "zhTitle": "密勒氏評論報", "yearsSpan": "1917–1953", "start": 1917, "end": 1953, "searchText": "millard's review / the china weekly review 《密勒氏評論報》 密勒氏評論報 millard's review of the far east millard's china national review millard's review of the far east the weekly review of the far east the weekly review the china weekly review china monthly review", "entries": [{"title": "Millard's Review of the Far East", "years": "1917/06/09-1919/05/17", "start": 1917, "end": 1919, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766386?accountid=13877", "specialAccess": ""}, {"title": "Millard's China National Review", "years": "1919/05/24-1919/06/28", "start": 1919, "end": 1919, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766385?accountid=13877", "specialAccess": ""}, {"title": "Millard's Review of the Far East", "years": "1919/07/05-1921/05/28", "start": 1919, "end": 1921, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766384?accountid=13877", "specialAccess": ""}, {"title": "The Weekly Review of the Far East", "years": "1921/06/04-1922/07/01", "start": 1921, "end": 1922, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766383?accountid=13877", "specialAccess": ""}, {"title": "The Weekly Review", "years": "1922/07/08-1923/06/16", "start": 1922, "end": 1923, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766382?accountid=13877", "specialAccess": ""}, {"title": "The China Weekly Review", "years": "1923/06/23-1950/08/05（含缺期）", "start": 1923, "end": 1950, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766381?accountid=13877", "specialAccess": ""}, {"title": "China Monthly Review", "years": "1950/09/01-1953/07/01", "start": 1950, "end": 1953, "url": "https://www.proquest.com/hnpchinesecollection/publication/1766380?accountid=13877", "specialAccess": ""}]}, {"id": 9, "region": "近代中國", "city": "北京", "title": "The Peking Leader", "zhTitle": "北京導報", "yearsSpan": "1918/06/01-1919/10/31", "start": 1918, "end": 1919, "searchText": "the peking leader 《北京導報》 北京導報 the peking leader", "entries": [{"title": "The Peking Leader", "years": "1918/06/01-1919/10/31", "start": 1918, "end": 1919, "url": "https://www.proquest.com/hnpchinesecollection/publication/1866341?accountid=13877", "specialAccess": ""}]}, {"id": 10, "region": "近代中國", "city": "廣州", "title": "The Canton Times", "zhTitle": "廣州時報", "yearsSpan": "1919/01/06-1920/08/31", "start": 1919, "end": 1920, "searchText": "the canton times 《廣州時報》 廣州時報 the canton times", "entries": [{"title": "The Canton Times", "years": "1919/01/06-1920/08/31", "start": 1919, "end": 1920, "url": "https://www.proquest.com/hnpchinesecollection/publication/1866335?accountid=13877", "specialAccess": ""}]}, {"id": 11, "region": "近代中國", "city": "上海", "title": "The Shanghai Gazette", "zhTitle": "上海時報", "yearsSpan": "1919/11/01-1920/09/20", "start": 1919, "end": 1920, "searchText": "the shanghai gazette 《上海時報》 上海時報 the shanghai gazette", "entries": [{"title": "The Shanghai Gazette", "years": "1919/11/01-1920/09/20", "start": 1919, "end": 1920, "url": "https://www.proquest.com/hnpchinesecollection/publication/1866336?accountid=13877", "specialAccess": ""}]}, {"id": 12, "region": "近代中國", "city": "上海", "title": "The China Press", "zhTitle": "大陸報", "yearsSpan": "1925/01/01-1938/12/30", "start": 1925, "end": 1938, "searchText": "the china press 《大陸報》 大陸報 the china press", "entries": [{"title": "The China Press", "years": "1925/01/01-1938/12/30", "start": 1925, "end": 1938, "url": "https://www.proquest.com/hnpchinesecollection/publication/1836342?accountid=13877", "specialAccess": ""}]}, {"id": 13, "region": "近代中國", "city": "上海", "title": "The China Critic", "zhTitle": "中國評論週報", "yearsSpan": "1928–1946", "start": 1928, "end": 1946, "searchText": "the china critic 《中國評論週報》 中國評論週報 the china critic the china critic", "entries": [{"title": "The China Critic", "years": "1928/05/31-1946/06/27", "start": 1928, "end": 1946, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YFZ&it=aboutJournal&prodId=CFER", "specialAccess": ""}, {"title": "The China Critic", "years": "1939/01/05-1946/05/09（含缺期）", "start": 1939, "end": 1946, "url": "https://www.proquest.com/hnpchinesecollection/publication/1936367?accountid=13877", "specialAccess": ""}]}, {"id": 14, "region": "近代中國", "city": "上海", "title": "British Chamber of Commerce journal", "zhTitle": "", "yearsSpan": "1919/07-1941/11", "start": 1919, "end": 1941, "searchText": "british chamber of commerce journal   british chamber of commerce journal", "entries": [{"title": "British Chamber of Commerce journal", "years": "1919/07-1941/11", "start": 1919, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09B7&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 15, "region": "近代中國", "city": "廣州", "title": "The Canton Press", "zhTitle": "廣州週報", "yearsSpan": "1835/09/12-1844/03/30", "start": 1835, "end": 1844, "searchText": "the canton press 《廣州週報》 廣州週報 the canton press", "entries": [{"title": "The Canton Press", "years": "1835/09/12-1844/03/30", "start": 1835, "end": 1844, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09B9&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 16, "region": "近代中國", "city": "廣州", "title": "Canton Register", "zhTitle": "廣州紀錄報", "yearsSpan": "1827/11/08-1841/06/08", "start": 1827, "end": 1841, "searchText": "canton register 《廣州紀錄報》 廣州紀錄報 canton register", "entries": [{"title": "Canton Register", "years": "1827/11/08-1841/06/08", "start": 1827, "end": 1841, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C0&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 17, "region": "近代中國", "city": "香港", "title": "The Catholic Register", "zhTitle": "", "yearsSpan": "1878/03/11-1887/09/17", "start": 1878, "end": 1887, "searchText": "the catholic register   the catholic register", "entries": [{"title": "The Catholic Register", "years": "1878/03/11-1887/09/17", "start": 1878, "end": 1887, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C1&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 18, "region": "近代中國", "city": "上海", "title": "The Celestial Empire", "zhTitle": "華洋通聞", "yearsSpan": "1874/07/04-1927/03/26", "start": 1874, "end": 1927, "searchText": "the celestial empire 《華洋通聞》 華洋通聞 the celestial empire", "entries": [{"title": "The Celestial Empire", "years": "1874/07/04-1927/03/26", "start": 1874, "end": 1927, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C2&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 19, "region": "近代中國", "city": "香港", "title": "The China Mail", "zhTitle": "德臣西報", "yearsSpan": "1845/02/20-1974/06/28", "start": 1845, "end": 1974, "searchText": "the china mail 《德臣西報》 德臣西報 the china mail", "entries": [{"title": "The China Mail", "years": "1845/02/20-1974/06/28", "start": 1845, "end": 1974, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C3&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 20, "region": "近代中國", "city": "香港", "title": "China Punch", "zhTitle": "", "yearsSpan": "1872/12-1874/11/21", "start": 1872, "end": 1874, "searchText": "china punch   china punch", "entries": [{"title": "China Punch", "years": "1872/12-1874/11/21", "start": 1872, "end": 1874, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C4&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 21, "region": "近代中國", "city": "廣州", "title": "Chinese Courier and Canton Gazette", "zhTitle": "", "yearsSpan": "1831/07/28-1832/04/05", "start": 1831, "end": 1832, "searchText": "chinese courier and canton gazette   chinese courier and canton gazette", "entries": [{"title": "Chinese Courier and Canton Gazette", "years": "1831/07/28-1832/04/05", "start": 1831, "end": 1832, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C5&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 22, "region": "近代中國", "city": "天津", "title": "The Chinese Times", "zhTitle": "中國時報", "yearsSpan": "1886/11/06-1891/03/28", "start": 1886, "end": 1891, "searchText": "the chinese times 《中國時報》 中國時報 the chinese times", "entries": [{"title": "The Chinese Times", "years": "1886/11/06-1891/03/28", "start": 1886, "end": 1891, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C6&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 23, "region": "近代中國", "city": "上海", "title": "The Evening Gazette", "zhTitle": "", "yearsSpan": "1874/01/15-1874/12/31", "start": 1874, "end": 1874, "searchText": "the evening gazette   the evening gazette", "entries": [{"title": "The Evening Gazette", "years": "1874/01/15-1874/12/31", "start": 1874, "end": 1874, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C7&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 24, "region": "近代中國", "city": "香港", "title": "The Hong Kong Times Daily Advertiser and Shipping Gazette", "zhTitle": "", "yearsSpan": "1871/10/02-1876/04/29", "start": 1871, "end": 1876, "searchText": "the hong kong times daily advertiser and shipping gazette   the hong kong times daily advertiser and shipping gazette", "entries": [{"title": "The Hong Kong Times Daily Advertiser and Shipping Gazette", "years": "1871/10/02-1876/04/29", "start": 1871, "end": 1876, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09C9&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 25, "region": "近代中國", "city": "成都", "title": "Journal of West China Border Research Society", "zhTitle": "華西邊疆研究學會雜誌", "yearsSpan": "1922-1945/01/01", "start": 1922, "end": 1945, "searchText": "journal of west china border research society 《華西邊疆研究學會雜誌》 華西邊疆研究學會雜誌 journal of west china border research society", "entries": [{"title": "Journal of West China Border Research Society", "years": "1922-1945/01/01", "start": 1922, "end": 1945, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D0&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 26, "region": "近代中國", "city": "上海", "title": "Mesny's Chinese miscellany", "zhTitle": "華英會通", "yearsSpan": "1895/09/26-1905/10/21", "start": 1895, "end": 1905, "searchText": "mesny's chinese miscellany 《華英會通》 華英會通 mesny's chinese miscellany", "entries": [{"title": "Mesny's Chinese miscellany", "years": "1895/09/26-1905/10/21", "start": 1895, "end": 1905, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D1&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 27, "region": "近代中國", "city": "上海", "title": "The National Review", "zhTitle": "國民評論", "yearsSpan": "1913/04/05-1916/07/22", "start": 1913, "end": 1916, "searchText": "the national review 《國民評論》 國民評論 the national review", "entries": [{"title": "The National Review", "years": "1913/04/05-1916/07/22", "start": 1913, "end": 1916, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D2&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 28, "region": "近代中國", "city": "天津", "title": "North China Star", "zhTitle": "華北明星報", "yearsSpan": "1919/01/19-1941/11/13", "start": 1919, "end": 1941, "searchText": "north china star 《華北明星報》 華北明星報 north china star", "entries": [{"title": "North China Star", "years": "1919/01/19-1941/11/13", "start": 1919, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D3&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 29, "region": "近代中國", "city": "上海", "title": "Oriental Affairs", "zhTitle": "東方事務", "yearsSpan": "1933/12-1941/12", "start": 1933, "end": 1941, "searchText": "oriental affairs 《東方事務》 東方事務 oriental affairs", "entries": [{"title": "Oriental Affairs", "years": "1933/12-1941/12", "start": 1933, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D4&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 30, "region": "近代中國", "city": "天津", "title": "Peking and Tientsin Times", "zhTitle": "京津泰晤士報", "yearsSpan": "1894/03/10-1902/10/18", "start": 1894, "end": 1902, "searchText": "peking and tientsin times 《京津泰晤士報》 京津泰晤士報 peking and tientsin times", "entries": [{"title": "Peking and Tientsin Times", "years": "1894/03/10-1902/10/18", "start": 1894, "end": 1902, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D5&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 31, "region": "近代中國", "city": "北京", "title": "The Peking Chronicle", "zhTitle": "北平時事日報", "yearsSpan": "1932/06/07-1942/06/13", "start": 1932, "end": 1942, "searchText": "the peking chronicle 《北平時事日報》 北平時事日報 the peking chronicle", "entries": [{"title": "The Peking Chronicle", "years": "1932/06/07-1942/06/13", "start": 1932, "end": 1942, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D6&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 32, "region": "近代中國", "city": "北京", "title": "Peking Post", "zhTitle": "", "yearsSpan": "1910/01/14-1910/02/08", "start": 1910, "end": 1910, "searchText": "peking post   peking post", "entries": [{"title": "Peking Post", "years": "1910/01/14-1910/02/08", "start": 1910, "end": 1910, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D8&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 33, "region": "近代中國", "city": "上海", "title": "The Shanghai News", "zhTitle": "上海新聞", "yearsSpan": "1950/06/10-1952/12/31", "start": 1950, "end": 1952, "searchText": "the shanghai news 《上海新聞》 上海新聞 the shanghai news", "entries": [{"title": "The Shanghai News", "years": "1950/06/10-1952/12/31", "start": 1950, "end": 1952, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09D9&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 34, "region": "近代中國", "city": "上海", "title": "The Voice of China", "zhTitle": "中國呼聲", "yearsSpan": "1936/03/15-1936/12/15", "start": 1936, "end": 1936, "searchText": "the voice of china 《中國呼聲》 中國呼聲 the voice of china", "entries": [{"title": "The Voice of China", "years": "1936/03/15-1936/12/15", "start": 1936, "end": 1936, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09E0&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 35, "region": "近代中國", "city": "威海衛", "title": "The Wei-hai-wei Gazette", "zhTitle": "", "yearsSpan": "1900/12/01-1901/03/19", "start": 1900, "end": 1901, "searchText": "the wei-hai-wei gazette   the wei-hai-wei gazette", "entries": [{"title": "The Wei-hai-wei Gazette", "years": "1900/12/01-1901/03/19", "start": 1900, "end": 1901, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=09E1&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 36, "region": "東南亞", "city": "仰光", "title": "British Burma Gazette", "zhTitle": "Burma Gazette", "yearsSpan": "1907/01/05-1952/05/03", "start": 1907, "end": 1952, "searchText": "british burma gazette burma gazette burma gazette british burma gazette", "entries": [{"title": "British Burma Gazette", "years": "1907/01/05-1952/05/03", "start": 1907, "end": 1952, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=British+Burma+Gazette&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYU&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 37, "region": "東南亞", "city": "亞庇", "title": "The British North Borneo Herald and Fortnightly Record", "zhTitle": "", "yearsSpan": "1911/01/03-1941/09/16", "start": 1911, "end": 1941, "searchText": "the british north borneo herald and fortnightly record   the british north borneo herald and fortnightly record", "entries": [{"title": "The British North Borneo Herald and Fortnightly Record", "years": "1911/01/03-1941/09/16", "start": 1911, "end": 1941, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+British+North+Borneo+Herald+and+Fortnightly+Record&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLB&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 38, "region": "東南亞", "city": "仰光", "title": "The Burma Echo", "zhTitle": "", "yearsSpan": "1907/05/18-1908/05/16", "start": 1907, "end": 1908, "searchText": "the burma echo   the burma echo", "entries": [{"title": "The Burma Echo", "years": "1907/05/18-1908/05/16", "start": 1907, "end": 1908, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Burma+Echo&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLM&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 39, "region": "東南亞", "city": "曼谷", "title": "Democracy", "zhTitle": "", "yearsSpan": "1946/01/02-1947/01/31", "start": 1946, "end": 1947, "searchText": "democracy   democracy", "entries": [{"title": "Democracy", "years": "1946/01/02-1947/01/31", "start": 1946, "end": 1947, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Democracy&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LS6&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 40, "region": "東南亞", "city": "新加坡", "title": "The Echo", "zhTitle": "", "yearsSpan": "1886/05/14-1886/06/29", "start": 1886, "end": 1886, "searchText": "the echo   the echo", "entries": [{"title": "The Echo", "years": "1886/05/14-1886/06/29", "start": 1886, "end": 1886, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Echo&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYR&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 41, "region": "東南亞", "city": "檳城", "title": "The Government Gazette", "zhTitle": "Prince of Wales Island Gazette 等", "yearsSpan": "1806/03/22-1830/07/03", "start": 1806, "end": 1830, "searchText": "the government gazette prince of wales island gazette 等 prince of wales island gazette 等 the government gazette", "entries": [{"title": "The Government Gazette", "years": "1806/03/22-1830/07/03", "start": 1806, "end": 1830, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Government+Gazette&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYQ&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 42, "region": "東南亞", "city": "仰光", "title": "The Guardian", "zhTitle": "", "yearsSpan": "1959/01/01-1977/08/31", "start": 1959, "end": 1977, "searchText": "the guardian   the guardian", "entries": [{"title": "The Guardian", "years": "1959/01/01-1977/08/31", "start": 1959, "end": 1977, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Guardian&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYM&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 43, "region": "東南亞", "city": "新加坡", "title": "The Illustrated Malayan News", "zhTitle": "", "yearsSpan": "1933/12/23-1934/03/10", "start": 1933, "end": 1934, "searchText": "the illustrated malayan news   the illustrated malayan news", "entries": [{"title": "The Illustrated Malayan News", "years": "1933/12/23-1934/03/10", "start": 1933, "end": 1934, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Illustrated+Malayan+News&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYS&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 44, "region": "東南亞", "city": "檳城", "title": "The Indo-Chinese Patriot", "zhTitle": "", "yearsSpan": "1895/02/01-1901/12/11", "start": 1895, "end": 1901, "searchText": "the indo-chinese patriot   the indo-chinese patriot", "entries": [{"title": "The Indo-Chinese Patriot", "years": "1895/02/01-1901/12/11", "start": 1895, "end": 1901, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Indo-Chinese+Patriot&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLJ&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 45, "region": "東南亞", "city": "曼谷", "title": "Liberty", "zhTitle": "", "yearsSpan": "1946/01/02-1948/04/16", "start": 1946, "end": 1948, "searchText": "liberty   liberty", "entries": [{"title": "Liberty", "years": "1946/01/02-1948/04/16", "start": 1946, "end": 1948, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Liberty&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLG&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 46, "region": "東南亞", "city": "馬六甲", "title": "Malacca Observer and Chinese Chronicle", "zhTitle": "", "yearsSpan": "1829/01/27-1829/08/24", "start": 1829, "end": 1829, "searchText": "malacca observer and chinese chronicle   malacca observer and chinese chronicle", "entries": [{"title": "Malacca Observer and Chinese Chronicle", "years": "1829/01/27-1829/08/24", "start": 1829, "end": 1829, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Malacca+Observer+and+Chinese+Chronicle&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LS4&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 47, "region": "東南亞", "city": "吉隆坡", "title": "The Malay Mail", "zhTitle": "The Malay Mail Weekly Edition 等", "yearsSpan": "1906/07/02-1949/12/31", "start": 1906, "end": 1949, "searchText": "the malay mail the malay mail weekly edition 等 the malay mail weekly edition 等 the malay mail", "entries": [{"title": "The Malay Mail", "years": "1906/07/02-1949/12/31", "start": 1906, "end": 1949, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Malay+Mail&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLC&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 48, "region": "東南亞", "city": "檳城", "title": "Malayan Chinese Review", "zhTitle": "", "yearsSpan": "1932/05/07-1933/04/08", "start": 1932, "end": 1933, "searchText": "malayan chinese review   malayan chinese review", "entries": [{"title": "Malayan Chinese Review", "years": "1932/05/07-1933/04/08", "start": 1932, "end": 1933, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Malayan+Chinese+Review&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYJ&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 49, "region": "東南亞", "city": "吉隆坡", "title": "Malayan Times: Independent National Daily of Malaysia", "zhTitle": "Daily Citizen / Sunday Citizen", "yearsSpan": "1962/03/13-1966/02/22", "start": 1962, "end": 1966, "searchText": "malayan times: independent national daily of malaysia daily citizen / sunday citizen daily citizen / sunday citizen malayan times: independent national daily of malaysia", "entries": [{"title": "Malayan Times: Independent National Daily of Malaysia", "years": "1962/03/13-1966/02/22", "start": 1962, "end": 1966, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Malayan+Times%3A+Independent+National+Daily+of+Malaysia&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LLH&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 50, "region": "東南亞", "city": "毛淡棉", "title": "The Maulmain Chronicle", "zhTitle": "", "yearsSpan": "1833/05/22-1844/04/10", "start": 1833, "end": 1844, "searchText": "the maulmain chronicle   the maulmain chronicle", "entries": [{"title": "The Maulmain Chronicle", "years": "1833/05/22-1844/04/10", "start": 1833, "end": 1844, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Maulmain+Chronicle&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYT&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 51, "region": "東南亞", "city": "仰光", "title": "The Nation", "zhTitle": "", "yearsSpan": "1955/02/26-1967/01/17", "start": 1955, "end": 1967, "searchText": "the nation   the nation", "entries": [{"title": "The Nation", "years": "1955/02/26-1967/01/17", "start": 1955, "end": 1967, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Nation&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LS2&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 52, "region": "東南亞", "city": "仰光", "title": "New Burma Weekly", "zhTitle": "", "yearsSpan": "1958/10/18-1959/02/28", "start": 1958, "end": 1959, "searchText": "new burma weekly   new burma weekly", "entries": [{"title": "New Burma Weekly", "years": "1958/10/18-1959/02/28", "start": 1958, "end": 1959, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=New+Burma+Weekly&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LSA&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 53, "region": "東南亞", "city": "仰光", "title": "New Times of Burma", "zhTitle": "", "yearsSpan": "1947/05/29-1966/06/03", "start": 1947, "end": 1966, "searchText": "new times of burma   new times of burma", "entries": [{"title": "New Times of Burma", "years": "1947/05/29-1966/06/03", "start": 1947, "end": 1966, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=New+Times+of+Burma&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7KYL&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 54, "region": "東南亞", "city": "新加坡", "title": "News of Malaya and Singapore Market", "zhTitle": "", "yearsSpan": "1931/10/01-1932/04/01", "start": 1931, "end": 1932, "searchText": "news of malaya and singapore market   news of malaya and singapore market", "entries": [{"title": "News of Malaya and Singapore Market", "years": "1931/10/01-1932/04/01", "start": 1931, "end": 1932, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=News+of+Malaya+and+Singapore+Market&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LS5&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 55, "region": "東南亞", "city": "檳城", "title": "The Penang Argus", "zhTitle": "The Penang Argus and Mercantile Advertiser", "yearsSpan": "1867/08/08-1873/03/10", "start": 1867, "end": 1873, "searchText": "the penang argus the penang argus and mercantile advertiser the penang argus and mercantile advertiser the penang argus", "entries": [{"title": "The Penang Argus", "years": "1867/08/08-1873/03/10", "start": 1867, "end": 1873, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Penang+Argus&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=&searchMethod=publication+click&docId=GALE%7C7LS7&searchTool=&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 56, "region": "東南亞", "city": "檳城", "title": "The Penang Times", "zhTitle": "", "yearsSpan": "1882/10/03-1885/03/07", "start": 1882, "end": 1885, "searchText": "the penang times   the penang times", "entries": [{"title": "The Penang Times", "years": "1882/10/03-1885/03/07", "start": 1882, "end": 1885, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Penang+Times&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LL9&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 57, "region": "東南亞", "city": "太平", "title": "Perak Pioneer and Native States Advertiser", "zhTitle": "Perak Pioneer and Malay States Advertiser", "yearsSpan": "1896/01/01-1912/07/04", "start": 1896, "end": 1912, "searchText": "perak pioneer and native states advertiser perak pioneer and malay states advertiser perak pioneer and malay states advertiser perak pioneer and native states advertiser", "entries": [{"title": "Perak Pioneer and Native States Advertiser", "years": "1896/01/01-1912/07/04", "start": 1896, "end": 1912, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Perak+Pioneer+and+Native+States+Advertiser&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLA&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 58, "region": "東南亞", "city": "馬六甲", "title": "Periodical Miscellany and Juvenile Instructor", "zhTitle": "", "yearsSpan": "1836/06/01-1838/09/01", "start": 1836, "end": 1838, "searchText": "periodical miscellany and juvenile instructor   periodical miscellany and juvenile instructor", "entries": [{"title": "Periodical Miscellany and Juvenile Instructor", "years": "1836/06/01-1838/09/01", "start": 1836, "end": 1838, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Periodical+Miscellany+and+Juvenile+Instructor&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7KYO&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 59, "region": "東南亞", "city": "仰光", "title": "Rangoon Gazette: Weekly Budget", "zhTitle": "", "yearsSpan": "1901/01/07-1941/06/23", "start": 1901, "end": 1941, "searchText": "rangoon gazette: weekly budget   rangoon gazette: weekly budget", "entries": [{"title": "Rangoon Gazette: Weekly Budget", "years": "1901/01/07-1941/06/23", "start": 1901, "end": 1941, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Rangoon+Gazette%3A+Weekly+Budget&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLL&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 60, "region": "東南亞", "city": "仰光", "title": "The Rangoon Times", "zhTitle": "The Weekly Rangoon Times and Overland Summary", "yearsSpan": "1887/01/05-1941/09/30", "start": 1887, "end": 1941, "searchText": "the rangoon times the weekly rangoon times and overland summary the weekly rangoon times and overland summary the rangoon times", "entries": [{"title": "The Rangoon Times", "years": "1887/01/05-1941/09/30", "start": 1887, "end": 1941, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Rangoon+Times&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLF&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 61, "region": "東南亞", "city": "古晉", "title": "Sarawak Gazette", "zhTitle": "", "yearsSpan": "1902/01/02-1941/12/01", "start": 1902, "end": 1941, "searchText": "sarawak gazette   sarawak gazette", "entries": [{"title": "Sarawak Gazette", "years": "1902/01/02-1941/12/01", "start": 1902, "end": 1941, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Sarawak+Gazette&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LS3&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 62, "region": "東南亞", "city": "曼谷", "title": "Siam Free Press", "zhTitle": "", "yearsSpan": "1893/01/31-1895/11/13", "start": 1893, "end": 1895, "searchText": "siam free press   siam free press", "entries": [{"title": "Siam Free Press", "years": "1893/01/31-1895/11/13", "start": 1893, "end": 1895, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Siam+Free+Press&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLI&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 63, "region": "東南亞", "city": "曼谷", "title": "The Siam Repository", "zhTitle": "", "yearsSpan": "1869/01/01-1874/10/01", "start": 1869, "end": 1874, "searchText": "the siam repository   the siam repository", "entries": [{"title": "The Siam Repository", "years": "1869/01/01-1874/10/01", "start": 1869, "end": 1874, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Siam+Repository&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7KYP&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 64, "region": "東南亞", "city": "曼谷", "title": "The Siam Weekly Mail", "zhTitle": "", "yearsSpan": "1895/01/14", "start": 1895, "end": 1895, "searchText": "the siam weekly mail   the siam weekly mail", "entries": [{"title": "The Siam Weekly Mail", "years": "1895/01/14", "start": 1895, "end": 1895, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Siam+Weekly+Mail&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7KYV&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 65, "region": "東南亞", "city": "新加坡", "title": "Singapore Leader", "zhTitle": "", "yearsSpan": "1879/06/11-1879/09/24", "start": 1879, "end": 1879, "searchText": "singapore leader   singapore leader", "entries": [{"title": "Singapore Leader", "years": "1879/06/11-1879/09/24", "start": 1879, "end": 1879, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Singapore+Leader&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7KYK&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 66, "region": "東南亞", "city": "檳城", "title": "Straits Echo and Times of Malaya", "zhTitle": "Straits Echo Mail Edition / Sunday Gazette", "yearsSpan": "1923/01/09-1966/03/27", "start": 1923, "end": 1966, "searchText": "straits echo and times of malaya straits echo mail edition / sunday gazette straits echo mail edition / sunday gazette straits echo and times of malaya", "entries": [{"title": "Straits Echo and Times of Malaya", "years": "1923/01/09-1966/03/27", "start": 1923, "end": 1966, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Straits+Echo+and+Times+of+Malaya&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLD&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 67, "region": "東南亞", "city": "新加坡", "title": "Straits Guardian", "zhTitle": "", "yearsSpan": "1854/05/13-1854/06/03", "start": 1854, "end": 1854, "searchText": "straits guardian   straits guardian", "entries": [{"title": "Straits Guardian", "years": "1854/05/13-1854/06/03", "start": 1854, "end": 1854, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Straits+Guardian&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LS8&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 68, "region": "東南亞", "city": "檳城", "title": "The Straits Independent and Penang Chronicle", "zhTitle": "", "yearsSpan": "1889/03/13-1896/02/19", "start": 1889, "end": 1896, "searchText": "the straits independent and penang chronicle   the straits independent and penang chronicle", "entries": [{"title": "The Straits Independent and Penang Chronicle", "years": "1889/03/13-1896/02/19", "start": 1889, "end": 1896, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Straits+Independent+and+Penang+Chronicle&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLK&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 69, "region": "東南亞", "city": "新加坡", "title": "Straits Produce [Malayan Punch]", "zhTitle": "Straits Produce", "yearsSpan": "1870/01/01-1935/08/01", "start": 1870, "end": 1935, "searchText": "straits produce [malayan punch] straits produce straits produce straits produce [malayan punch]", "entries": [{"title": "Straits Produce [Malayan Punch]", "years": "1870/01/01-1935/08/01", "start": 1870, "end": 1935, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=Straits+Produce+%5BMalayan+Punch%5D&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7KYN&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 70, "region": "東南亞", "city": "仰光", "title": "The Times of Burma", "zhTitle": "The Times of Burma: Weekly Summary", "yearsSpan": "1899/01/01-1907/07/20", "start": 1899, "end": 1907, "searchText": "the times of burma the times of burma: weekly summary the times of burma: weekly summary the times of burma", "entries": [{"title": "The Times of Burma", "years": "1899/01/01-1907/07/20", "start": 1899, "end": 1907, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Times+of+Burma&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LS9&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 71, "region": "東南亞", "city": "怡保", "title": "The Times of Malaya and Commercial Advertiser of the Federated Malay States and Straits Settlement", "zhTitle": "The Times of Malaya 等", "yearsSpan": "1907/01/02-1966/04/30", "start": 1907, "end": 1966, "searchText": "the times of malaya and commercial advertiser of the federated malay states and straits settlement the times of malaya 等 the times of malaya 等 the times of malaya and commercial advertiser of the federated malay states and straits settlement", "entries": [{"title": "The Times of Malaya and Commercial Advertiser of the Federated Malay States and Straits Settlement", "years": "1907/01/02-1966/04/30", "start": 1907, "end": 1966, "url": "https://go.gale.com/ps/aboutJournal.do?searchTerm=The+Times+of+Malaya+and+Commercial+Advertiser+of+the+Federated+Malay+States+and+Straits+Settlement&actionString=DO_DISPLAY_ABOUT_PAGE&searchType=PublicationSearchForm&searchMethod=publication+click&docId=GALE%7C7LLE&searchTool=PublicationSearchForm&userGroupName=twnsc183&inPS=true&prodId=BNCN", "specialAccess": ""}]}, {"id": 72, "region": "近代中國", "city": "香港", "title": "South China Morning Post", "zhTitle": "南華早報", "yearsSpan": "1903–2001", "start": 1903, "end": 2001, "searchText": "south china morning post 《南華早報》 南華早報 south china morning post south china morning post and the hongkong telegraph south china morning post", "entries": [{"title": "South China Morning Post", "years": "1903/11/06-1941/12/13", "start": 1903, "end": 1941, "url": "https://www.proquest.com/hnpsouthchinamorningpost/publication/2030997?accountid=13877", "specialAccess": ""}, {"title": "South China Morning Post and the Hongkong Telegraph", "years": "1945/08/31-1946/09/30", "start": 1945, "end": 1946, "url": "https://www.proquest.com/hnpsouthchinamorningpost/publication/2030995?accountid=13877", "specialAccess": ""}, {"title": "South China Morning Post", "years": "1946/10/01-2001/12/31", "start": 1946, "end": 2001, "url": "https://www.proquest.com/hnpsouthchinamorningpost/publication/2030994?accountid=13877", "specialAccess": ""}]}, {"id": 73, "region": "近代中國", "city": "香港", "title": "South China Sunday Morning Post", "zhTitle": "南華星期日早報", "yearsSpan": "1985/06/09-2000/12/03", "start": 1985, "end": 2000, "searchText": "south china sunday morning post 《南華星期日早報》 南華星期日早報 south china sunday morning post", "entries": [{"title": "South China Sunday Morning Post", "years": "1985/06/09-2000/12/03", "start": 1985, "end": 2000, "url": "https://www.proquest.com/hnpsouthchinamorningpost/publication/2031019?accountid=13877", "specialAccess": ""}]}, {"id": 74, "region": "東亞（日本）", "city": "東京", "title": "The Japan Times", "zhTitle": "日本時報", "yearsSpan": "1897/03/22-2024/12/31", "start": 1897, "end": 2024, "searchText": "the japan times 《日本時報》 日本時報 the japan times", "entries": [{"title": "The Japan Times", "years": "1897/03/22-2024/12/31", "start": 1897, "end": 2024, "url": "https://go.openathens.net/redirector/sinica.edu.tw?url=https%3A%2F%2Fdigital-archives.japantimes.co.jp%2F", "specialAccess": ""}]}, {"id": 75, "region": "近代中國", "city": "上海", "title": "The North-China Daily News", "zhTitle": "字林西報", "yearsSpan": "1862-1951", "start": 1862, "end": 1951, "searchText": "the north-china daily news 《字林西報》 字林西報 the north-china daily news", "entries": [{"title": "The North-China Daily News", "years": "1862-1951", "start": 1862, "end": 1951, "url": "https://www.cnbksy.com/", "specialAccess": "需另設 VPN / proxy / Firefox"}]}, {"id": 76, "region": "近代中國", "city": "上海", "title": "The Shanghai Evening Post and Mercury", "zhTitle": "大美晚報", "yearsSpan": "1929年創刊（民國時期）", "start": 1929, "end": 1949, "searchText": "the shanghai evening post and mercury 《大美晚報》 大美晚報 the shanghai evening post and mercury", "entries": [{"title": "The Shanghai Evening Post and Mercury", "years": "1929年創刊（民國時期）", "start": 1929, "end": 1949, "url": "https://www.cnbksy.com/", "specialAccess": "需另設 VPN / proxy / Firefox"}]}, {"id": 77, "region": "英國", "city": "倫敦", "title": "The Times", "zhTitle": "泰晤士報", "yearsSpan": "1785-1985", "start": 1785, "end": 1985, "searchText": "the times 《泰晤士報》 泰晤士報 the times", "entries": [{"title": "The Times", "years": "1785-1985", "start": 1785, "end": 1985, "url": "http://find.galegroup.com/ttda/start.do?prodId=TTDA&userGroupName=twnsc183", "specialAccess": ""}]}, {"id": 78, "region": "英國", "city": "曼徹斯特", "title": "The Manchester Guardian", "zhTitle": "衛報", "yearsSpan": "1821–1959", "start": 1821, "end": 1959, "searchText": "the manchester guardian 《衛報》 衛報 the manchester guardian the manchester guardian and british volunteer the manchester guardian the manchester guardian", "entries": [{"title": "The Manchester Guardian", "years": "1821-1825", "start": 1821, "end": 1825, "url": "https://www.proquest.com/hnpguardianobserver/publication/16556?accountid=13877", "specialAccess": ""}, {"title": "The Manchester Guardian and British Volunteer", "years": "1825-1828", "start": 1825, "end": 1828, "url": "https://www.proquest.com/hnpguardianobserver/publication/16557?accountid=13877", "specialAccess": ""}, {"title": "The Manchester Guardian", "years": "1828-1900/12/31", "start": 1828, "end": 1900, "url": "https://www.proquest.com/hnpguardianobserver/publication/54548?accountid=13877", "specialAccess": ""}, {"title": "The Manchester Guardian", "years": "1901/01/01-1959/08/22", "start": 1901, "end": 1959, "url": "https://www.proquest.com/hnpguardianobserver/publication/44261?accountid=13877", "specialAccess": ""}]}, {"id": 79, "region": "英國", "city": "倫敦", "title": "The Guardian", "zhTitle": "衛報", "yearsSpan": "1959/08/24-2009/12/31", "start": 1959, "end": 2009, "searchText": "the guardian 《衛報》 衛報 the guardian", "entries": [{"title": "The Guardian", "years": "1959/08/24-2009/12/31", "start": 1959, "end": 2009, "url": "https://www.proquest.com/hnpguardianobserver/publication/35251?accountid=13877", "specialAccess": ""}]}, {"id": 80, "region": "英國", "city": "倫敦", "title": "The Observer", "zhTitle": "觀察家報", "yearsSpan": "1791–2009", "start": 1791, "end": 2009, "searchText": "the observer 《觀察家報》 觀察家報 the observer the observer", "entries": [{"title": "The Observer", "years": "1791-1900", "start": 1791, "end": 1900, "url": "https://www.proquest.com/hnpguardianobserver?accountid=13877", "specialAccess": ""}, {"title": "The Observer", "years": "1901/01/06-2009/12/27", "start": 1901, "end": 2009, "url": "https://www.proquest.com/hnpguardianobserver/publication/47146?accountid=13877", "specialAccess": ""}]}, {"id": 81, "region": "英國", "city": "倫敦", "title": "The Illustrated London News", "zhTitle": "倫敦新聞畫報", "yearsSpan": "1842-2003", "start": 1842, "end": 2003, "searchText": "the illustrated london news 《倫敦新聞畫報》 倫敦新聞畫報 the illustrated london news", "entries": [{"title": "The Illustrated London News", "years": "1842-2003", "start": 1842, "end": 2003, "url": "http://find.galegroup.com/iln/start.do?prodId=ILN&userGroupName=twnsc183", "specialAccess": ""}]}, {"id": 82, "region": "英國", "city": "倫敦", "title": "The Financial Times", "zhTitle": "金融時報", "yearsSpan": "1888/01/09-2010", "start": 1888, "end": 2010, "searchText": "the financial times 《金融時報》 金融時報 the financial times", "entries": [{"title": "The Financial Times", "years": "1888/01/09-2010", "start": 1888, "end": 2010, "url": "http://infotrac.galegroup.com/itweb/twnsc183?db=FTHA", "specialAccess": ""}]}, {"id": 83, "region": "美國", "city": "芝加哥", "title": "Chicago Tribune", "zhTitle": "芝加哥論壇報", "yearsSpan": "1849–2001", "start": 1849, "end": 2001, "searchText": "chicago tribune 《芝加哥論壇報》 芝加哥論壇報 chicago daily tribune chicago press and tribune chicago tribune chicago daily tribune chicago daily tribune chicago tribune chicago tribune", "entries": [{"title": "Chicago Daily Tribune", "years": "1849-1858", "start": 1849, "end": 1858, "url": "https://www.proquest.com/hnpchicagotribune/publication/46848?accountid=13877", "specialAccess": ""}, {"title": "Chicago Press and Tribune", "years": "1858-1860", "start": 1858, "end": 1860, "url": "https://www.proquest.com/hnpchicagotribune/publication/46849?accountid=13877", "specialAccess": ""}, {"title": "Chicago Tribune", "years": "1860-1872", "start": 1860, "end": 1872, "url": "https://www.proquest.com/hnpchicagotribune/publication/46850?accountid=13877", "specialAccess": ""}, {"title": "Chicago Daily Tribune", "years": "1872-1922/12/31", "start": 1872, "end": 1922, "url": "https://www.proquest.com/hnpchicagotribune/publication/55409?accountid=13877", "specialAccess": ""}, {"title": "Chicago Daily Tribune", "years": "1923/01/01-1963/02/16", "start": 1923, "end": 1963, "url": "https://www.proquest.com/hnpchicagotribune/publication/46851?accountid=13877", "specialAccess": ""}, {"title": "Chicago Tribune", "years": "1963/02/17-1996/12/31", "start": 1963, "end": 1996, "url": "https://www.proquest.com/hnpchicagotribune/publication/46854?accountid=13877", "specialAccess": ""}, {"title": "Chicago Tribune", "years": "1997/01/01-2001/12/31", "start": 1997, "end": 2001, "url": "https://www.proquest.com/hnpchicagotribune/publication/2068923?accountid=13877", "specialAccess": ""}]}, {"id": 84, "region": "美國", "city": "紐約", "title": "The New York Times", "zhTitle": "紐約時報", "yearsSpan": "1851–目前", "start": 1851, "end": 2024, "searchText": "the new york times 《紐約時報》 紐約時報 new york daily times the new york times the new york times the new york times", "entries": [{"title": "New York Daily Times", "years": "1851-1857", "start": 1851, "end": 1857, "url": "https://www.proquest.com/hnpnewyorktimes/publication/11558?accountid=13877", "specialAccess": ""}, {"title": "The New York Times", "years": "1857-1922/12/31", "start": 1857, "end": 1922, "url": "https://www.proquest.com/hnpnewyorktimes/publication/55428?accountid=13877", "specialAccess": ""}, {"title": "The New York Times", "years": "1923/01/01-2022/12/31", "start": 1923, "end": 2022, "url": "https://www.proquest.com/hnpnewyorktimes/publication/45545?accountid=13877", "specialAccess": ""}, {"title": "The New York Times", "years": "2023/01/01-目前（延遲30日）", "start": 2023, "end": 2024, "url": "https://www.proquest.com/hnpnewyorktimes/publication/2045914?accountid=13877", "specialAccess": ""}]}, {"id": 85, "region": "美國", "city": "波士頓", "title": "Boston Globe", "zhTitle": "波士頓環球報", "yearsSpan": "1872–1993", "start": 1872, "end": 1993, "searchText": "boston globe 《波士頓環球報》 波士頓環球報 boston daily globe boston daily globe daily boston globe boston globe", "entries": [{"title": "Boston Daily Globe", "years": "1872-1922/12/31", "start": 1872, "end": 1922, "url": "https://www.proquest.com/hnpnewyorkbostonglobe/publication/46044?accountid=13877", "specialAccess": ""}, {"title": "Boston Daily Globe", "years": "1923/01/01-1927/12/31", "start": 1923, "end": 1927, "url": "https://www.proquest.com/hnpnewyorkbostonglobe/publication/46043?accountid=13877", "specialAccess": ""}, {"title": "Daily Boston Globe", "years": "1928/01/01-1960/04/24", "start": 1928, "end": 1960, "url": "https://www.proquest.com/hnpnewyorkbostonglobe/publication/46047?accountid=13877", "specialAccess": ""}, {"title": "Boston Globe", "years": "1960/04/25-1993/12/31", "start": 1960, "end": 1993, "url": "https://www.proquest.com/hnpnewyorkbostonglobe/publication/105359?accountid=13877", "specialAccess": ""}]}, {"id": 86, "region": "美國", "city": "華盛頓", "title": "The Washington Post", "zhTitle": "華盛頓郵報", "yearsSpan": "1877–2009", "start": 1877, "end": 2009, "searchText": "the washington post 《華盛頓郵報》 華盛頓郵報 the washington post the washington post the washington post and times herald the washington post and times herald the washington post", "entries": [{"title": "The Washington Post", "years": "1877-1922/12/31", "start": 1877, "end": 1922, "url": "https://www.proquest.com/publication/60400?accountid=13877", "specialAccess": ""}, {"title": "The Washington Post", "years": "1923/01/01-1954/03/17", "start": 1923, "end": 1954, "url": "https://www.proquest.com/publication/47009?accountid=13877", "specialAccess": ""}, {"title": "The Washington Post and Times Herald", "years": "1954/03/18-1959/08/27", "start": 1954, "end": 1959, "url": "https://www.proquest.com/publication/47011?accountid=13877", "specialAccess": ""}, {"title": "The Washington Post and Times Herald", "years": "1959/08/28-1973/12/31", "start": 1959, "end": 1973, "url": "https://www.proquest.com/publication/47012?accountid=13877", "specialAccess": ""}, {"title": "The Washington Post", "years": "1974/01/01-2009/12/31", "start": 1974, "end": 2009, "url": "https://www.proquest.com/publication/47130?accountid=13877", "specialAccess": ""}]}, {"id": 87, "region": "美國", "city": "洛杉磯", "title": "Los Angeles Times", "zhTitle": "洛杉磯時報", "yearsSpan": "1881–2002", "start": 1881, "end": 2002, "searchText": "los angeles times 《洛杉磯時報》 洛杉磯時報 los angeles times los angeles times los angeles times los angeles times", "entries": [{"title": "Los Angeles Times", "years": "1881-1886", "start": 1881, "end": 1886, "url": "https://www.proquest.com/hnplatimes/publication/46998?accountid=13877", "specialAccess": ""}, {"title": "Los Angeles Times", "years": "1886-1922/12/31", "start": 1886, "end": 1922, "url": "https://www.proquest.com/hnplatimes/publication/55410?accountid=13877", "specialAccess": ""}, {"title": "Los Angeles Times", "years": "1923/01/01-1995/12/31", "start": 1923, "end": 1995, "url": "https://www.proquest.com/hnplatimes/publication/47001?accountid=13877", "specialAccess": ""}, {"title": "Los Angeles Times", "years": "1996/01/01-2002/12/31", "start": 1996, "end": 2002, "url": "https://www.proquest.com/hnplatimes/publication/2059537?accountid=13877", "specialAccess": ""}]}, {"id": 88, "region": "美國", "city": "紐約", "title": "The Wall Street Journal", "zhTitle": "華爾街日報", "yearsSpan": "1889–2014", "start": 1889, "end": 2014, "searchText": "the wall street journal 《華爾街日報》 華爾街日報 the wall street journal the wall street journal", "entries": [{"title": "The Wall Street Journal", "years": "1889-1922/12/30（1892 缺上半年）", "start": 1889, "end": 1922, "url": "https://www.proquest.com/hnpwallstreetjournal/publication/55361?accountid=13877", "specialAccess": ""}, {"title": "The Wall Street Journal", "years": "1923/01/01-2014/12/31", "start": 1923, "end": 2014, "url": "https://www.proquest.com/hnpwallstreetjournal/publication/45441?accountid=13877", "specialAccess": ""}]}, {"id": 89, "region": "美國（二戰日裔遷徙營）", "city": "Topaz, UT", "title": "All Aboard", "zhTitle": "", "yearsSpan": "1944 (Spring)", "start": 1944, "end": 1944, "searchText": "all aboard   all aboard", "entries": [{"title": "All Aboard", "years": "1944 (Spring)", "start": 1944, "end": 1944, "url": "https://link.gale.com/apps/doc/SC5103688417/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 90, "region": "美國（二戰日裔遷徙營）", "city": "Amache (Granada), CO", "title": "Amache Hi It", "zhTitle": "", "yearsSpan": "1943/02/24-1944/03/14", "start": 1943, "end": 1944, "searchText": "amache hi it   amache hi it", "entries": [{"title": "Amache Hi It", "years": "1943/02/24-1944/03/14", "start": 1943, "end": 1944, "url": "https://link.gale.com/apps/doc/SC5103712767/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 91, "region": "美國（二戰日裔遷徙營）", "city": "Amache (Granada), CO", "title": "Bulletin / Temporary Publication Of Granada Relocation Center Bulletin", "zhTitle": "", "yearsSpan": "1942/10/14-1942/10/24", "start": 1942, "end": 1942, "searchText": "bulletin / temporary publication of granada relocation center bulletin   bulletin / temporary publication of granada relocation center bulletin", "entries": [{"title": "Bulletin / Temporary Publication Of Granada Relocation Center Bulletin", "years": "1942/10/14-1942/10/24", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103712738/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 92, "region": "美國（二戰日裔遷徙營）", "city": "Topaz, UT", "title": "Bussei Life", "zhTitle": "", "yearsSpan": "1943/06/06-1943/06/20", "start": 1943, "end": 1943, "searchText": "bussei life   bussei life", "entries": [{"title": "Bussei Life", "years": "1943/06/06-1943/06/20", "start": 1943, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103688497/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 93, "region": "美國（二戰日裔遷徙營）", "city": "丹佛", "title": "The Colorado Times", "zhTitle": "", "yearsSpan": "1945/03/24-1945/10/27", "start": 1945, "end": 1945, "searchText": "the colorado times   the colorado times", "entries": [{"title": "The Colorado Times", "years": "1945/03/24-1945/10/27", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103672961/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 94, "region": "美國（二戰日裔遷徙營）", "city": "Denson (Jerome), AR", "title": "Communique", "zhTitle": "", "yearsSpan": "1942/10/23-1943/02/26", "start": 1942, "end": 1943, "searchText": "communique   communique", "entries": [{"title": "Communique", "years": "1942/10/23-1943/02/26", "start": 1942, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103677345/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 95, "region": "美國（二戰日裔遷徙營）", "city": "Newell (Tule Lake), CA", "title": "The Tulean Dispatch / Daily Tulean Dispatch", "zhTitle": "Tulean Dispatch Daily", "yearsSpan": "1942/06/15-1943/10/30", "start": 1942, "end": 1943, "searchText": "the tulean dispatch / daily tulean dispatch tulean dispatch daily tulean dispatch daily the tulean dispatch / daily tulean dispatch", "entries": [{"title": "The Tulean Dispatch / Daily Tulean Dispatch", "years": "1942/06/15-1943/10/30", "start": 1942, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103693474/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 96, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "The Daybreak", "zhTitle": "", "yearsSpan": "1945/02/01-1945/06/01", "start": 1945, "end": 1945, "searchText": "the daybreak   the daybreak", "entries": [{"title": "The Daybreak", "years": "1945/02/01-1945/06/01", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103672845/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 97, "region": "美國（二戰日裔遷徙營）", "city": "Denson (Jerome), AR", "title": "Denson Tribune", "zhTitle": "", "yearsSpan": "1943/03/02-1944/06/06", "start": 1943, "end": 1944, "searchText": "denson tribune   denson tribune", "entries": [{"title": "Denson Tribune", "years": "1943/03/02-1944/06/06", "start": 1943, "end": 1944, "url": "https://link.gale.com/apps/doc/SC5103677509/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 98, "region": "美國（二戰日裔遷徙營）", "city": "Heart Mountain, WY", "title": "General Information Bulletin - Series 1", "zhTitle": "", "yearsSpan": "1942/08/25-1942/10/20", "start": 1942, "end": 1942, "searchText": "general information bulletin - series 1   general information bulletin - series 1", "entries": [{"title": "General Information Bulletin - Series 1", "years": "1942/08/25-1942/10/20", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103692534/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 99, "region": "美國（二戰日裔遷徙營）", "city": "Rivers (Gila River), AZ", "title": "Gila Bulletin", "zhTitle": "", "yearsSpan": "1945/09/08-1945/09/28", "start": 1945, "end": 1945, "searchText": "gila bulletin   gila bulletin", "entries": [{"title": "Gila Bulletin", "years": "1945/09/08-1945/09/28", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103680648/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 100, "region": "美國（二戰日裔遷徙營）", "city": "Rivers (Gila River), AZ", "title": "Gila News-Courier", "zhTitle": "", "yearsSpan": "1942/09/12-1945/09/05", "start": 1942, "end": 1945, "searchText": "gila news-courier   gila news-courier", "entries": [{"title": "Gila News-Courier", "years": "1942/09/12-1945/09/05", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103670857/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 101, "region": "美國（二戰日裔遷徙營）", "city": "Amache (Granada), CO", "title": "Granada Christian Church News", "zhTitle": "", "yearsSpan": "1942/11/22-1944/04/02", "start": 1942, "end": 1944, "searchText": "granada christian church news   granada christian church news", "entries": [{"title": "Granada Christian Church News", "years": "1942/11/22-1944/04/02", "start": 1942, "end": 1944, "url": "https://link.gale.com/apps/doc/SC5103692426/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 102, "region": "美國（二戰日裔遷徙營）", "city": "Amache (Granada), CO", "title": "Granada Pioneer", "zhTitle": "", "yearsSpan": "1942/10/28-1945/09/15", "start": 1942, "end": 1945, "searchText": "granada pioneer   granada pioneer", "entries": [{"title": "Granada Pioneer", "years": "1942/10/28-1945/09/15", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103678816/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 103, "region": "美國（二戰日裔遷徙營）", "city": "Heart Mountain, WY", "title": "Heart Mountain Sentinel", "zhTitle": "含 Sentinel Supplement", "yearsSpan": "1942/10/24-1945/07/28", "start": 1942, "end": 1945, "searchText": "heart mountain sentinel 含 sentinel supplement 含 sentinel supplement heart mountain sentinel", "entries": [{"title": "Heart Mountain Sentinel", "years": "1942/10/24-1945/07/28", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103692639/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 104, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "Hi-Lites", "zhTitle": "Rohwer Hi-Lites", "yearsSpan": "1945/02/02-1945/05/11", "start": 1945, "end": 1945, "searchText": "hi-lites rohwer hi-lites rohwer hi-lites hi-lites", "entries": [{"title": "Hi-Lites", "years": "1945/02/02-1945/05/11", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103672850/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 105, "region": "美國（二戰日裔遷徙營）", "city": "Newell (Tule Lake), CA", "title": "Information Bulletin", "zhTitle": "", "yearsSpan": "1942/05/27-1942/06/11", "start": 1942, "end": 1942, "searchText": "information bulletin   information bulletin", "entries": [{"title": "Information Bulletin", "years": "1942/05/27-1942/06/11", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103695266/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 106, "region": "美國（二戰日裔遷徙營）", "city": "Amache (Granada), CO", "title": "It", "zhTitle": "Amache Senior High School 創刊號", "yearsSpan": "1942/11/23", "start": 1942, "end": 1942, "searchText": "it amache senior high school 創刊號 amache senior high school 創刊號 it", "entries": [{"title": "It", "years": "1942/11/23", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103712763/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 107, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "Knowledge Roar Is Power", "zhTitle": "", "yearsSpan": "1945/01/12-1945/04/20", "start": 1945, "end": 1945, "searchText": "knowledge roar is power   knowledge roar is power", "entries": [{"title": "Knowledge Roar Is Power", "years": "1945/01/12-1945/04/20", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103672811/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 108, "region": "美國（二戰日裔遷徙營）", "city": "Manzanar, CA", "title": "Manzanar Free Press", "zhTitle": "", "yearsSpan": "1942/06/02-1945/09/08", "start": 1942, "end": 1945, "searchText": "manzanar free press   manzanar free press", "entries": [{"title": "Manzanar Free Press", "years": "1942/06/02-1945/09/08", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103680669/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 109, "region": "美國（二戰日裔遷徙營）", "city": "Hunt (Minidoka), ID", "title": "The Minidoka Irrigator", "zhTitle": "", "yearsSpan": "1942/09/10-1945/07/28", "start": 1942, "end": 1945, "searchText": "the minidoka irrigator   the minidoka irrigator", "entries": [{"title": "The Minidoka Irrigator", "years": "1942/09/10-1945/07/28", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103686202/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 110, "region": "美國（二戰日裔遷徙營）", "city": "Newell (Tule Lake), CA", "title": "The Newell Star", "zhTitle": "", "yearsSpan": "1944/03/09-1946/02/15", "start": 1944, "end": 1946, "searchText": "the newell star   the newell star", "entries": [{"title": "The Newell Star", "years": "1944/03/09-1946/02/15", "start": 1944, "end": 1946, "url": "https://link.gale.com/apps/doc/SC5103684544/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 111, "region": "美國（二戰日裔遷徙營）", "city": "Poston, AZ", "title": "Poston Chronicle", "zhTitle": "含 Official Information Bulletin / Official Daily Press Bulletin / Press Bulletin / Poston Official Bulletin", "yearsSpan": "1942/05/13-1945/10/23", "start": 1942, "end": 1945, "searchText": "poston chronicle 含 official information bulletin / official daily press bulletin / press bulletin / poston official bulletin 含 official information bulletin / official daily press bulletin / press bulletin / poston official bulletin poston chronicle", "entries": [{"title": "Poston Chronicle", "years": "1942/05/13-1945/10/23", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103676978/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 112, "region": "美國（二戰日裔遷徙營）", "city": "Poston, AZ", "title": "Poston Christian Church", "zhTitle": "", "yearsSpan": "1942/07/12-1942/09/13", "start": 1942, "end": 1942, "searchText": "poston christian church   poston christian church", "entries": [{"title": "Poston Christian Church", "years": "1942/07/12-1942/09/13", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103676948/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 113, "region": "美國（二戰日裔遷徙營）", "city": "Poston, AZ", "title": "Poston Red Cross News", "zhTitle": "", "yearsSpan": "1942/12/01-1942/12/15", "start": 1942, "end": 1942, "searchText": "poston red cross news   poston red cross news", "entries": [{"title": "Poston Red Cross News", "years": "1942/12/01-1942/12/15", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103676974/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 114, "region": "美國（二戰日裔遷徙營）", "city": "丹佛", "title": "Rocky Shimpo", "zhTitle": "The Rocky Shimpo", "yearsSpan": "1944/06/02-1945/12/31", "start": 1944, "end": 1945, "searchText": "rocky shimpo the rocky shimpo the rocky shimpo rocky shimpo", "entries": [{"title": "Rocky Shimpo", "years": "1944/06/02-1945/12/31", "start": 1944, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103685196/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 115, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "The Rohwer Outpost", "zhTitle": "", "yearsSpan": "1942/10/24-1945/07/21", "start": 1942, "end": 1945, "searchText": "the rohwer outpost   the rohwer outpost", "entries": [{"title": "The Rohwer Outpost", "years": "1942/10/24-1945/07/21", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103690986/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 116, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "Rohwer Relocator", "zhTitle": "", "yearsSpan": "1945/08/01-1945/11/09", "start": 1945, "end": 1945, "searchText": "rohwer relocator   rohwer relocator", "entries": [{"title": "Rohwer Relocator", "years": "1945/08/01-1945/11/09", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103675843/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 117, "region": "美國（二戰日裔遷徙營）", "city": "McGehee (Rohwer), AR", "title": "The Rohwer Transmitter", "zhTitle": "", "yearsSpan": "1945/02/25-1945/04/01", "start": 1945, "end": 1945, "searchText": "the rohwer transmitter   the rohwer transmitter", "entries": [{"title": "The Rohwer Transmitter", "years": "1945/02/25-1945/04/01", "start": 1945, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103672931/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 118, "region": "美國（二戰日裔遷徙營）", "city": "Arcadia (Santa Anita), CA", "title": "Santa Anita Pacemaker", "zhTitle": "", "yearsSpan": "1942/04/24-1942/07/29", "start": 1942, "end": 1942, "searchText": "santa anita pacemaker   santa anita pacemaker", "entries": [{"title": "Santa Anita Pacemaker", "years": "1942/04/24-1942/07/29", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103677029/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 119, "region": "美國（二戰日裔遷徙營）", "city": "San Bruno (Tanforan), CA", "title": "Tanforan Totalizer", "zhTitle": "", "yearsSpan": "1942/05/15-1942/09/12", "start": 1942, "end": 1942, "searchText": "tanforan totalizer   tanforan totalizer", "entries": [{"title": "Tanforan Totalizer", "years": "1942/05/15-1942/09/12", "start": 1942, "end": 1942, "url": "https://link.gale.com/apps/doc/SC5103677197/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 120, "region": "美國（二戰日裔遷徙營）", "city": "Topaz, UT", "title": "Topaz Times", "zhTitle": "", "yearsSpan": "1942/09/17-1945/08/31", "start": 1942, "end": 1945, "searchText": "topaz times   topaz times", "entries": [{"title": "Topaz Times", "years": "1942/09/17-1945/08/31", "start": 1942, "end": 1945, "url": "https://link.gale.com/apps/doc/SC5103683313/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 121, "region": "美國（二戰日裔遷徙營）", "city": "Topaz, UT", "title": "Trek", "zhTitle": "", "yearsSpan": "1942/12-1943/02", "start": 1942, "end": 1943, "searchText": "trek   trek", "entries": [{"title": "Trek", "years": "1942/12-1943/02", "start": 1942, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103688300/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 122, "region": "美國（二戰日裔遷徙營）", "city": "Newell (Tule Lake), CA", "title": "A Tule Lake Interlude", "zhTitle": "", "yearsSpan": "1942/05/27-1943", "start": 1942, "end": 1943, "searchText": "a tule lake interlude   a tule lake interlude", "entries": [{"title": "A Tule Lake Interlude", "years": "1942/05/27-1943", "start": 1942, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103695543/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 123, "region": "美國（二戰日裔遷徙營）", "city": "Newell (Tule Lake), CA", "title": "The Tule Lake WRA Center Information Bulletin", "zhTitle": "", "yearsSpan": "1944/02/22-1944/03/02", "start": 1944, "end": 1944, "searchText": "the tule lake wra center information bulletin   the tule lake wra center information bulletin", "entries": [{"title": "The Tule Lake WRA Center Information Bulletin", "years": "1944/02/22-1944/03/02", "start": 1944, "end": 1944, "url": "https://link.gale.com/apps/doc/SC5103678805/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 124, "region": "美國（二戰日裔遷徙營）", "city": "Topaz, UT", "title": "Volunteers for Victory", "zhTitle": "原題拼寫 Voluntees For Victory", "yearsSpan": "1943/03/06", "start": 1943, "end": 1943, "searchText": "volunteers for victory 原題拼寫 voluntees for victory 原題拼寫 voluntees for victory volunteers for victory", "entries": [{"title": "Volunteers for Victory", "years": "1943/03/06", "start": 1943, "end": 1943, "url": "https://link.gale.com/apps/doc/SC5103688487/GDSC?u=twnsc183&sid=bookmark-GDSC", "specialAccess": ""}]}, {"id": 125, "region": "英國", "city": "倫敦", "title": "The Economist", "zhTitle": "經濟學人", "yearsSpan": "1843-2020", "start": 1843, "end": 2020, "searchText": "the economist 《經濟學人》 經濟學人 the economist", "entries": [{"title": "The Economist", "years": "1843-2020", "start": 1843, "end": 2020, "url": "http://find.galegroup.com/menu/start?prod=ECON&userGroupName=twnsc183", "specialAccess": ""}]}, {"id": 126, "region": "英國", "city": "倫敦", "title": "The Times Literary Supplement", "zhTitle": "泰晤士報文學增刊", "yearsSpan": "1902-2014", "start": 1902, "end": 2014, "searchText": "the times literary supplement 《泰晤士報文學增刊》 泰晤士報文學增刊 the times literary supplement", "entries": [{"title": "The Times Literary Supplement", "years": "1902-2014", "start": 1902, "end": 2014, "url": "http://find.galegroup.com/tlsh/start.do?prodId=TLSH&userGroupName=twnsc183", "specialAccess": ""}]}, {"id": 127, "region": "英國", "city": "倫敦", "title": "The Listener", "zhTitle": "BBC 廣播評論週報", "yearsSpan": "1929-1991", "start": 1929, "end": 1991, "searchText": "the listener bbc 廣播評論週報 bbc 廣播評論週報 the listener", "entries": [{"title": "The Listener", "years": "1929-1991", "start": 1929, "end": 1991, "url": "https://link.gale.com/apps/LSNR?u=twnsc183", "specialAccess": ""}]}, {"id": 128, "region": "近代中國", "city": "北京", "title": "Bulletin of Catholic University of Peking", "zhTitle": "輔仁大學英文學報", "yearsSpan": "1926/09-1934/11", "start": 1926, "end": 1934, "searchText": "bulletin of catholic university of peking 《輔仁大學英文學報》 輔仁大學英文學報 bulletin of catholic university of peking", "entries": [{"title": "Bulletin of Catholic University of Peking", "years": "1926/09-1934/11", "start": 1926, "end": 1934, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YFX&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 129, "region": "近代中國", "city": "廣州", "title": "The Canton Miscellany", "zhTitle": "", "yearsSpan": "1831/01/01 (Issues 1-3)", "start": 1831, "end": 1831, "searchText": "the canton miscellany   the canton miscellany", "entries": [{"title": "The Canton Miscellany", "years": "1831/01/01 (Issues 1-3)", "start": 1831, "end": 1831, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YID&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 130, "region": "近代中國", "city": "上海", "title": "The China Mission Year Book", "zhTitle": "中華基督教會年鑑》英文版", "yearsSpan": "1896/01/01-1940/11", "start": 1896, "end": 1940, "searchText": "the china mission year book 《中華基督教會年鑑》英文版 中華基督教會年鑑》英文版 the china mission year book", "entries": [{"title": "The China Mission Year Book", "years": "1896/01/01-1940/11", "start": 1896, "end": 1940, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YFY&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 131, "region": "近代中國", "city": "香港", "title": "The China Quarterly", "zhTitle": "", "yearsSpan": "1935/09-1941/01/01", "start": 1935, "end": 1941, "searchText": "the china quarterly   the china quarterly", "entries": [{"title": "The China Quarterly", "years": "1935/09-1941/01/01", "start": 1935, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGD&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 132, "region": "近代中國", "city": "香港", "title": "The China Review, or Notes and Queries on the Far East", "zhTitle": "中國評論", "yearsSpan": "1872/08-1902/06", "start": 1872, "end": 1902, "searchText": "the china review, or notes and queries on the far east 《中國評論》 中國評論 the china review, or notes and queries on the far east", "entries": [{"title": "The China Review, or Notes and Queries on the Far East", "years": "1872/08-1902/06", "start": 1872, "end": 1902, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YIE&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 133, "region": "英國", "city": "倫敦", "title": "The China Year Book", "zhTitle": "中華年鑑", "yearsSpan": "1912/01/01-1939/01/01", "start": 1912, "end": 1939, "searchText": "the china year book 《中華年鑑》 中華年鑑 the china year book", "entries": [{"title": "The China Year Book", "years": "1912/01/01-1939/01/01", "start": 1912, "end": 1939, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGA&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 134, "region": "英國", "city": "倫敦", "title": "The Chinese and Japanese Repository", "zhTitle": "中日叢報", "yearsSpan": "1863/08/03-1865/12/01", "start": 1863, "end": 1865, "searchText": "the chinese and japanese repository 《中日叢報》 中日叢報 the chinese and japanese repository", "entries": [{"title": "The Chinese and Japanese Repository", "years": "1863/08/03-1865/12/01", "start": 1863, "end": 1865, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YIH&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 135, "region": "近代中國", "city": "上海", "title": "Chinese Miscellany", "zhTitle": "", "yearsSpan": "1845/01/01-1850/01/01", "start": 1845, "end": 1850, "searchText": "chinese miscellany   chinese miscellany", "entries": [{"title": "Chinese Miscellany", "years": "1845/01/01-1850/01/01", "start": 1845, "end": 1850, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YHZ&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 136, "region": "近代中國", "city": "上海", "title": "Educational Review", "zhTitle": "教育季報", "yearsSpan": "1907/05-1938/11", "start": 1907, "end": 1938, "searchText": "educational review 《教育季報》 教育季報 educational review", "entries": [{"title": "Educational Review", "years": "1907/05-1938/11", "start": 1907, "end": 1938, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGB&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 137, "region": "東南亞", "city": "馬六甲", "title": "The Indo-Chinese Gleaner", "zhTitle": "印中搜聞", "yearsSpan": "1817/05-1822/04", "start": 1817, "end": 1822, "searchText": "the indo-chinese gleaner 《印中搜聞》 印中搜聞 the indo-chinese gleaner", "entries": [{"title": "The Indo-Chinese Gleaner", "years": "1817/05-1822/04", "start": 1817, "end": 1822, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YIF&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 138, "region": "近代中國", "city": "上海", "title": "New China Review", "zhTitle": "新中國評論", "yearsSpan": "1919/03-1922/12", "start": 1919, "end": 1922, "searchText": "new china review 《新中國評論》 新中國評論 new china review", "entries": [{"title": "New China Review", "years": "1919/03-1922/12", "start": 1919, "end": 1922, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGC&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 139, "region": "近代中國", "city": "香港", "title": "Notes and Queries: On China and Japan", "zhTitle": "中日釋疑", "yearsSpan": "1867/01/31-1869/12", "start": 1867, "end": 1869, "searchText": "notes and queries: on china and japan 《中日釋疑》 中日釋疑 notes and queries: on china and japan", "entries": [{"title": "Notes and Queries: On China and Japan", "years": "1867/01/31-1869/12", "start": 1867, "end": 1869, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YIC&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 140, "region": "近代中國", "city": "上海", "title": "T'ien Hsia Monthly", "zhTitle": "天下月刊", "yearsSpan": "1935/08-1941/09", "start": 1935, "end": 1941, "searchText": "t'ien hsia monthly 《天下月刊》 天下月刊 t'ien hsia monthly", "entries": [{"title": "T'ien Hsia Monthly", "years": "1935/08-1941/09", "start": 1935, "end": 1941, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGE&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 141, "region": "近代中國", "city": "成都", "title": "West China Missionary News", "zhTitle": "華西教會新聞", "yearsSpan": "1899/02-1943", "start": 1899, "end": 1943, "searchText": "west china missionary news 《華西教會新聞》 華西教會新聞 west china missionary news", "entries": [{"title": "West China Missionary News", "years": "1899/02-1943", "start": 1899, "end": 1943, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGF&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}, {"id": 142, "region": "近代中國", "city": "北京", "title": "Yenching Journal of Social Studies", "zhTitle": "燕京社會科學學報", "yearsSpan": "1938/06-1949/02", "start": 1938, "end": 1949, "searchText": "yenching journal of social studies 《燕京社會科學學報》 燕京社會科學學報 yenching journal of social studies", "entries": [{"title": "Yenching Journal of Social Studies", "years": "1938/06-1949/02", "start": 1938, "end": 1949, "url": "https://go.gale.com/ps/i.do?sw=w&v=2.1&userGroupName=twnsc183&inPS=true&id=2YGG&it=aboutJournal&prodId=CFER", "specialAccess": ""}]}];
+
+    const PERIODS = [
+      { id: "p0", label: "第一次世界大戰（1914–1918）", start: 1914, end: 1918 },
+      { id: "p1", label: "戰間期（1919–1938）", start: 1919, end: 1938 },
+      { id: "p2", label: "經濟大蕭條（1929–1933）", start: 1929, end: 1933 },
+      { id: "p3", label: "第二次世界大戰（1939–1945）", start: 1939, end: 1945 },
+      { id: "p4", label: "冷戰時期（1946–1991）", start: 1946, end: 1991 }
+    ];
+
+    const REGION_VIEWS = {
+      world: null,
+      eastasia: [[20, 100], [43, 142]],
+      sea: [[-1, 93], [20, 119]],
+      uk: [[49.5, -6], [56, 3]],
+      us: [[25, -126], [48, -68]]
+    };
+
+    const state = {
+      selectedRegions: new Set(REGION_ORDER),
+      selectedCities: new Set(CITY_ORDER),
+      selectedTitles: new Set(NEWSPAPERS.map(n => n.id)),
+      selectedPeriods: new Set(PERIODS.map(p => p.id)),
+      citySearchQuery: "",
+      searchQuery: "",
+      yearMin: "",
+      yearMax: "",
+      activeCity: "上海",
+      sidebarCollapsed: window.innerWidth < 1120
+    };
+
+    const map = L.map("map", {
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      minZoom: 1.0,
+      maxZoom: 12,
+      worldCopyJump: true,
+      scrollWheelZoom: true
+    });
+
+    const lightGrayGroup = L.layerGroup([
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        { attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 16 }
+      ),
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 16, opacity: 0.72 }
+      )
+    ]);
+
+    const streetLayer = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      { attribution: 'Tiles &copy; Esri', maxZoom: 18 }
+    );
+
+    lightGrayGroup.addTo(map);
+    let currentBasemap = "light";
+
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function updateZoomClass() {
+      const mapEl = document.getElementById("map");
+      mapEl.classList.toggle("zoom-low", map.getZoom() < 4.0);
+    }
+    map.on("zoomend", updateZoomClass);
+
+    function fitView(viewKey = "world", animate = false) {
+      if (viewKey === "world") {
+        map.fitBounds([[-2, -125], [56, 142]], { padding: [28, 28], maxZoom: 2.25, animate });
+      } else if (REGION_VIEWS[viewKey]) {
+        map.fitBounds(REGION_VIEWS[viewKey], { padding: [36, 36], maxZoom: 6, animate });
+      }
+      setTimeout(updateZoomClass, 120);
+    }
+
+    function focusCityOnMap(cityName) {
+      const info = CITIES[cityName];
+      if (!info) return;
+      const targetZoom = Math.max(map.getZoom(), 5.0);
+      map.flyTo([info.lat, info.lng], targetZoom, { duration: 0.55 });
+    }
+
+    function cityMatchesQuery(cityName, query) {
+      if (!query) return true;
+      const en = (CITIES[cityName]?.en || "").toLowerCase();
+      return cityName.toLowerCase().includes(query) || en.includes(query);
+    }
+
+    function entryMatchesTime(entry, yMin, yMax, hasCustomYear) {
+      if (state.selectedPeriods.size > 0 && state.selectedPeriods.size < PERIODS.length) {
+        const overlaps = PERIODS.some(
+          p => state.selectedPeriods.has(p.id) && entry.start <= p.end && entry.end >= p.start
+        );
+        if (!overlaps) return false;
+      } else if (state.selectedPeriods.size === 0 && !hasCustomYear) {
+        return false;
+      }
+      if (yMin !== null && !Number.isNaN(yMin) && entry.end < yMin) return false;
+      if (yMax !== null && !Number.isNaN(yMax) && entry.start > yMax) return false;
+      return true;
+    }
+
+    function getFilteredNewspapers() {
+      const cq = state.citySearchQuery.trim().toLowerCase();
+      const q = state.searchQuery.trim().toLowerCase();
+      const yMin = state.yearMin !== "" ? parseInt(state.yearMin, 10) : null;
+      const yMax = state.yearMax !== "" ? parseInt(state.yearMax, 10) : null;
+      const hasCustomYear = (yMin !== null && !Number.isNaN(yMin)) || (yMax !== null && !Number.isNaN(yMax));
+
+      const results = [];
+      for (const item of NEWSPAPERS) {
+        if (!state.selectedRegions.has(item.region)) continue;
+        if (!state.selectedCities.has(item.city)) continue;
+        if (cq && !cityMatchesQuery(item.city, cq)) continue;
+        if (!state.selectedTitles.has(item.id)) continue;
+        if (q && !item.searchText.includes(q)) continue;
+
+        const matchedEntries = item.entries.filter(e => entryMatchesTime(e, yMin, yMax, hasCustomYear));
+        if (matchedEntries.length === 0) continue;
+
+        results.push({ ...item, visibleEntries: matchedEntries });
+      }
+      return results;
+    }
+
+    function groupByCity(items) {
+      const grouped = {};
+      CITY_ORDER.forEach(c => { grouped[c] = []; });
+      items.forEach(item => {
+        if (grouped[item.city]) grouped[item.city].push(item);
+      });
+      return grouped;
+    }
+
+    const TOTAL_BY_CITY = groupByCity(NEWSPAPERS);
+    const TOTAL_BY_REGION = {};
+    REGION_ORDER.forEach(r => { TOTAL_BY_REGION[r] = NEWSPAPERS.filter(n => n.region === r).length; });
+
+    function renderRegionCheckboxes() {
+      document.getElementById("regionFilterHint").textContent =
+        `已勾選 ${state.selectedRegions.size} / ${REGION_ORDER.length} 個地區`;
+      document.getElementById("regionFilterList").innerHTML = REGION_ORDER.map(r => `
+        <div class="check-item">
+          <label>
+            <input type="checkbox" class="region-cb" value="${r}" ${state.selectedRegions.has(r) ? "checked" : ""} />
+            <span>${r}</span>
+          </label>
+          <span class="check-count">${TOTAL_BY_REGION[r]} 種</span>
+        </div>
+      `).join("");
+    }
+
+    function renderCityCheckboxes() {
+      const cq = state.citySearchQuery.trim().toLowerCase();
+      const matched = CITY_ORDER.filter(c => cityMatchesQuery(c, cq));
+      document.getElementById("cityFilterHint").textContent =
+        `已勾選 ${state.selectedCities.size} / ${CITY_ORDER.length} 地；搜尋符合 ${matched.length} 地`;
+      document.getElementById("cityFilterList").innerHTML = matched.map(city => `
+        <div class="check-item">
+          <label>
+            <input type="checkbox" class="city-cb" value="${city}" ${state.selectedCities.has(city) ? "checked" : ""} />
+            <span>${city}</span>
+          </label>
+          <button type="button" class="check-count city-focus-link" data-focus-city="${city}" title="檢視 ${city}">
+            ${TOTAL_BY_CITY[city].length} 種
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function renderTitleCheckboxes() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const matched = NEWSPAPERS.filter(n => !q || n.searchText.includes(q));
+      document.getElementById("titleFilterHint").textContent =
+        `已勾選 ${state.selectedTitles.size} / ${NEWSPAPERS.length} 種；搜尋符合 ${matched.length} 種`;
+      document.getElementById("titleFilterList").innerHTML = matched.map(n => `
+        <div class="check-item">
+          <label>
+            <input type="checkbox" class="title-cb" value="${n.id}" ${state.selectedTitles.has(n.id) ? "checked" : ""} />
+            <span>${n.title}${n.zhTitle ? `（${n.zhTitle}）` : ""}</span>
+          </label>
+        </div>
+      `).join("");
+    }
+
+    function syncPeriodCheckboxes() {
+      document.querySelectorAll(".period-cb").forEach(cb => {
+        cb.checked = state.selectedPeriods.has(cb.value);
+      });
+      const rangeNote = (state.yearMin || state.yearMax)
+        ? `；自訂 ${state.yearMin || 1785}–${state.yearMax || 2024}`
+        : "";
+      document.getElementById("periodFilterHint").textContent =
+        `已勾選 ${state.selectedPeriods.size} / ${PERIODS.length} 個時期${rangeNote}`;
+    }
+
+    function initFilterControls() {
+      renderRegionCheckboxes();
+      renderCityCheckboxes();
+      renderTitleCheckboxes();
+
+      document.getElementById("periodFilterList").innerHTML = PERIODS.map(p => `
+        <div class="check-item">
+          <label>
+            <input type="checkbox" class="period-cb" value="${p.id}" checked />
+            <span>${p.label}</span>
+          </label>
+        </div>
+      `).join("");
+      syncPeriodCheckboxes();
+
+      document.getElementById("regionFilterList").addEventListener("change", e => {
+        if (!e.target.classList.contains("region-cb")) return;
+        const v = e.target.value;
+        if (e.target.checked) state.selectedRegions.add(v);
+        else state.selectedRegions.delete(v);
+        renderAll();
+      });
+
+      const cityListEl = document.getElementById("cityFilterList");
+      cityListEl.addEventListener("change", e => {
+        if (!e.target.classList.contains("city-cb")) return;
+        const c = e.target.value;
+        if (e.target.checked) state.selectedCities.add(c);
+        else state.selectedCities.delete(c);
+        renderAll();
+      });
+
+      cityListEl.addEventListener("click", e => {
+        const btn = e.target.closest("[data-focus-city]");
+        if (!btn) return;
+        const c = btn.getAttribute("data-focus-city");
+        state.selectedCities.add(c);
+        selectCity(c, true);
+      });
+
+      document.getElementById("titleFilterList").addEventListener("change", e => {
+        if (!e.target.classList.contains("title-cb")) return;
+        const id = parseInt(e.target.value, 10);
+        if (e.target.checked) state.selectedTitles.add(id);
+        else state.selectedTitles.delete(id);
+        renderAll();
+      });
+
+      document.getElementById("periodFilterList").addEventListener("change", e => {
+        if (!e.target.classList.contains("period-cb")) return;
+        const id = e.target.value;
+        if (e.target.checked) state.selectedPeriods.add(id);
+        else state.selectedPeriods.delete(id);
+        renderAll();
+      });
+    }
+
+    function renderMarkers(grouped) {
+      markersLayer.clearLayers();
+      CITY_ORDER.forEach(city => {
+        const papers = grouped[city];
+        if (!papers || papers.length === 0) return;
+
+        const info = CITIES[city];
+        const count = papers.length;
+        const isActive = state.activeCity === city;
+        const diameter = Math.round(21 + Math.sqrt(count) * 4.8);
+
+        const icon = L.divIcon({
+          className: "city-marker-wrap",
+          iconSize: [diameter, diameter],
+          iconAnchor: [diameter / 2, diameter / 2],
+          html: `
+            <div class="city-bubble-root ${isActive ? "is-active" : ""} ${info.major ? "is-major" : "is-minor"}" style="width:${diameter}px;height:${diameter}px;" role="button" tabindex="0" aria-label="${city}，${count} 種報刊">
+              <div class="city-circle" style="width:${diameter}px;height:${diameter}px;">${count}</div>
+              <span class="city-label-pill ${info.labelPos}">${city}</span>
+            </div>
+          `
+        });
+
+        const marker = L.marker([info.lat, info.lng], {
+          icon,
+          zIndexOffset: isActive ? 1500 : (info.major ? 300 : 100) + count * 5
+        });
+
+        marker.on("click", () => selectCity(city, false));
+        marker.addTo(markersLayer);
+      });
+    }
+
+    function renderDetailPanel(grouped) {
+      const container = document.getElementById("detailContent");
+      const activePapers = grouped[state.activeCity] || [];
+
+      if (!state.activeCity || activePapers.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            目前篩選條件下沒有符合的報刊。<br />請調整左側篩選條件或點擊地圖上的其他出版地。
+          </div>
+        `;
+        return;
+      }
+
+      const info = CITIES[state.activeCity];
+      container.innerHTML = `
+        <div class="detail-header">
+          <div>
+            <h2 class="detail-title">
+              <span>${state.activeCity}</span>
+              <span class="detail-badge">${activePapers.length} 種</span>
+            </h2>
+            <p class="detail-en">${info.en}</p>
+          </div>
+        </div>
+        <ol class="paper-list">
+          ${activePapers.map((p, idx) => {
+            const entries = p.visibleEntries || p.entries;
+            if (entries.length === 1) {
+              const e = entries[0];
+              return `
+                <li class="paper-item">
+                  <a class="paper-link" href="${e.url}" target="_blank" rel="noopener noreferrer">
+                    ${idx + 1}. ${p.title}
+                  </a>
+                  ${p.zhTitle ? `<div class="paper-zh-subtle">${p.zhTitle}</div>` : ""}
+                  <div class="paper-meta">收錄：${e.years}</div>
+                  ${e.specialAccess ? `<div class="special-access-note">${e.specialAccess}</div>` : ""}
+                </li>
+              `;
+            }
+
+            // Merged multi-stage / multi-entrance newspaper card
+            return `
+              <li class="paper-item">
+                <div class="paper-group-title">${idx + 1}. ${p.title}</div>
+                ${p.zhTitle ? `<div class="paper-zh-subtle">${p.zhTitle}</div>` : ""}
+                <div class="paper-meta">收錄：${p.yearsSpan}（共 ${entries.length} 個時期／入口）</div>
+                <ul class="stage-list">
+                  ${entries.map(e => `
+                    <li class="stage-item">
+                      <a class="stage-link" href="${e.url}" target="_blank" rel="noopener noreferrer">${e.title}</a>
+                      <span class="stage-years">${e.years}</span>
+                      ${e.specialAccess ? `<div><span class="special-access-note">${e.specialAccess}</span></div>` : ""}
+                    </li>
+                  `).join("")}
+                </ul>
+              </li>
+            `;
+          }).join("")}
+        </ol>
+      `;
+    }
+
+    function renderSummary(filtered, grouped) {
+      const activeCityCount = CITY_ORDER.filter(c => grouped[c].length > 0).length;
+      document.getElementById("summaryBar").innerHTML =
+        `目前顯示：<strong>${activeCityCount} 個出版地</strong> · <strong>${filtered.length} 種報刊</strong>`;
+    }
+
+    function selectCity(city, shouldFly) {
+      state.activeCity = city;
+      renderAll();
+      if (shouldFly) focusCityOnMap(city);
+    }
+
+    function renderAll() {
+      const filtered = getFilteredNewspapers();
+      const grouped = groupByCity(filtered);
+
+      if (!grouped[state.activeCity] || grouped[state.activeCity].length === 0) {
+        const firstAvailable = CITY_ORDER.find(c => grouped[c].length > 0);
+        if (firstAvailable) state.activeCity = firstAvailable;
+      }
+
+      renderSummary(filtered, grouped);
+      renderMarkers(grouped);
+      renderDetailPanel(grouped);
+      renderRegionCheckboxes();
+      renderCityCheckboxes();
+      renderTitleCheckboxes();
+      syncPeriodCheckboxes();
+    }
+
+    function applySidebarState() {
+      const ws = document.getElementById("workspace");
+      const btn = document.getElementById("toggleSidebarBtn");
+      const label = document.getElementById("toggleSidebarLabel");
+
+      ws.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
+      btn.setAttribute("aria-expanded", String(!state.sidebarCollapsed));
+      label.textContent = state.sidebarCollapsed ? "展開篩選 ▸" : "收合篩選 ◂";
+      setTimeout(() => map.invalidateSize(), 180);
+    }
+
+    document.getElementById("toggleSidebarBtn").addEventListener("click", () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      applySidebarState();
+    });
+
+    document.getElementById("regionSelectAll").addEventListener("click", () => {
+      state.selectedRegions = new Set(REGION_ORDER);
+      renderAll();
+    });
+    document.getElementById("regionClearAll").addEventListener("click", () => {
+      state.selectedRegions.clear();
+      renderAll();
+    });
+
+    document.getElementById("citySearch").addEventListener("input", e => {
+      state.citySearchQuery = e.target.value;
+      renderAll();
+    });
+    document.getElementById("citySelectAll").addEventListener("click", () => {
+      state.selectedCities = new Set(CITY_ORDER);
+      renderAll();
+    });
+    document.getElementById("cityClearAll").addEventListener("click", () => {
+      state.selectedCities.clear();
+      renderAll();
+    });
+
+    document.getElementById("titleSearch").addEventListener("input", e => {
+      state.searchQuery = e.target.value;
+      renderAll();
+    });
+    document.getElementById("titleSelectAll").addEventListener("click", () => {
+      state.selectedTitles = new Set(NEWSPAPERS.map(n => n.id));
+      renderAll();
+    });
+    document.getElementById("titleClearAll").addEventListener("click", () => {
+      state.selectedTitles.clear();
+      renderAll();
+    });
+
+    document.getElementById("periodSelectAll").addEventListener("click", () => {
+      state.selectedPeriods = new Set(PERIODS.map(p => p.id));
+      state.yearMin = "";
+      state.yearMax = "";
+      document.getElementById("yearMin").value = "";
+      document.getElementById("yearMax").value = "";
+      renderAll();
+    });
+    document.getElementById("periodClearAll").addEventListener("click", () => {
+      state.selectedPeriods.clear();
+      state.yearMin = "";
+      state.yearMax = "";
+      document.getElementById("yearMin").value = "";
+      document.getElementById("yearMax").value = "";
+      renderAll();
+    });
+
+    document.getElementById("yearMin").addEventListener("input", e => {
+      state.yearMin = e.target.value;
+      renderAll();
+    });
+    document.getElementById("yearMax").addEventListener("input", e => {
+      state.yearMax = e.target.value;
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        fitView(btn.getAttribute("data-view"), true);
+      });
+    });
+
+    document.getElementById("basemapMutedBtn").addEventListener("click", () => {
+      if (currentBasemap === "light") return;
+      map.removeLayer(streetLayer);
+      lightGrayGroup.addTo(map);
+      currentBasemap = "light";
+      document.getElementById("basemapMutedBtn").classList.add("is-active");
+      document.getElementById("basemapStreetBtn").classList.remove("is-active");
+    });
+
+    document.getElementById("basemapStreetBtn").addEventListener("click", () => {
+      if (currentBasemap === "street") return;
+      map.removeLayer(lightGrayGroup);
+      streetLayer.addTo(map);
+      currentBasemap = "street";
+      document.getElementById("basemapStreetBtn").classList.add("is-active");
+      document.getElementById("basemapMutedBtn").classList.remove("is-active");
+    });
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        map.invalidateSize();
+      }, 200);
+    });
+
+    initFilterControls();
+    applySidebarState();
+    renderAll();
+    setTimeout(() => {
+      map.invalidateSize();
+      fitView("world", false);
+    }, 60);
+  </script>
+</body>
+</html>
